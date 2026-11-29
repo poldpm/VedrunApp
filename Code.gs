@@ -7754,7 +7754,7 @@ function getOrCreateDataSheet(ss, nom) {
    NO és el `BACKEND_MINIM` de `js/versio.js`: aquell és la biblioteca més
    vella amb què l'app encara funciona, i només es puja quan deixa de
    funcionar-hi. Aquest es puja sempre. */
-var BACKEND_VERSIO = 'v385';
+var BACKEND_VERSIO = 'v392';
 
 var MAX_CELA = 45000;
 
@@ -8680,8 +8680,31 @@ function loadAssimValors(ss, materia, trimestre) {
 
 function saveActitudData(ss, materia, trimestre, data) {
   // data = { studentId: { participacio, atencio, ... } }
-  var json = typeof data === 'string' ? data : JSON.stringify(data);
-  sheetSetJSON(ss, '_AppData_Actitud', materia + '_' + trimestre, json);
+  /* ⚠ ES SUMA, NO ES SUBSTITUEIX (en Pol, 29/11/2026: «recordo haver-ne
+     posat i ara no les veig»). Les de Tallers de 3r havien desaparegut i al
+     full hi quedava «{}».
+
+     Abans s'escrivia el paquet que arribava i prou, i el navegador només
+     pot enviar els alumnes que té a la pantalla. A una assignatura que roda
+     per grups (Tallers) desar l'actitud del segon grup esborrava la del
+     primer. I un paquet buit —el navegador desava quan la llista d'alumnes
+     ja era la d'un altre grup— ho esborrava tot. És el mateix que ja es va
+     arreglar als assoliments el 14/11/2026 (`saveAssimValors`).
+
+     Ara cada alumne que arriba es posa al dia i els que no arriben es queden
+     com estaven. Un alumne a qui se li treu l'actitud arriba com a `{}` i es
+     guarda així, perquè un altre aparell sàpiga que se li ha tret. */
+  var nou = {};
+  try { nou = (typeof data === 'string' ? JSON.parse(data) : data) || {}; } catch (e) { nou = {}; }
+  if (typeof nou !== 'object' || Array.isArray(nou)) nou = {};
+  var clau = materia + '_' + trimestre;
+  var tot = {};
+  try { tot = JSON.parse(sheetGetJSON(ss, '_AppData_Actitud', clau) || '{}') || {}; } catch (e) { tot = {}; }
+  if (typeof tot !== 'object' || Array.isArray(tot)) tot = {};
+  Object.keys(nou).forEach(function (sid) {
+    tot[sid] = (nou[sid] && typeof nou[sid] === 'object') ? nou[sid] : {};
+  });
+  sheetSetJSON(ss, '_AppData_Actitud', clau, JSON.stringify(tot));
   return { ok: true };
 }
 

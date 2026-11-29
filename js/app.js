@@ -11861,7 +11861,16 @@ async function _assimLoadFromSheets(materia, trimestre) {
 /* --- ACTITUD --- */
 function _actitudSaveToSheets(materia, trimestre) {
   if (!config.scriptUrl) return;
+  /* ⚠ ELS ALUMNES D'ARA, NO ELS D'AQUÍ A UN SEGON (29/11/2026).
+
+     El desat espera 1,2 s i llegia la llista d'alumnes LLAVORS. A Tallers,
+     qui desava l'actitud d'un grup i passava de seguida al següent enviava
+     la llista del grup nou, que encara no en tenia: arribava `{}` al full i
+     les del primer grup no hi arribaven mai. Es queden fotografiats aquí,
+     que és quan la mestra ha desat. */
+  const _llista = students.slice();
   debounce('actitud_' + materia + '_' + trimestre, () => {
+    const students = _llista;
     const data = {};
     /* Pel codi permanent de l'alumne, no per la seva posició (veure
        `_actitudKey` a js/notes.js). I es desa l'actitud de TOTS, encara que
@@ -11988,10 +11997,58 @@ function _processAppData(r) {
   });
   // Actitud
   if (r.actitud) Object.entries(r.actitud).forEach(([matTrim, val]) => {
-    const parsed = JSON.parse(val);
+    let parsed = {};
+    try { parsed = JSON.parse(val) || {}; } catch (e) { parsed = {}; }
     Object.entries(parsed).forEach(([sid, dades]) => {
       localStorage.setItem(`actitud_${matTrim}_${sid}`, JSON.stringify(dades));
     });
+  });
+  if (r.actitud) { try { _actitudRescata(r.actitud); } catch (e) {} }
+}
+
+/* ⚠ L'ACTITUD QUE NOMÉS HI HAVIA AL NAVEGADOR (29/11/2026).
+
+   Fins a la v391, a Tallers, qui desava l'actitud d'un grup i passava de
+   seguida al següent no l'enviava mai al full (veure `_actitudSaveToSheets`),
+   i desar l'actitud del segon grup esborrava la del primer (veure
+   `saveActitudData` al Code.gs). A en Pol li van desaparèixer les de Tallers
+   de 3r: al full hi quedava «{}».
+
+   En tots dos casos les notes es quedaven al navegador on s'havien escrit.
+   Aquí, en arrencar, el que aquest navegador té i el full no té gens es torna
+   a enviar. Només els alumnes que el full NO té: si el full en té alguna cosa
+   —encara que sigui «{}», que vol dir que a un altre aparell se li ha tret—,
+   mana el full.
+
+   ⚠ NOMÉS AMB UN SERVIDOR QUE SUMA (v392 o més nou). Un d'abans substitueix
+   el paquet sencer: enviar-li només els que falten esborraria tota la resta. */
+function _actitudRescata(delFull) {
+  if (!config.scriptUrl) return;
+  if (typeof _numVersio !== 'function' || !(_numVersio(_backendVersio) >= 392)) return;
+  if (typeof calcMitjanaActitud !== 'function') return;
+  const alFull = {};
+  Object.keys(delFull || {}).forEach(k => {
+    try { alFull[k] = JSON.parse(delFull[k]) || {}; } catch (e) { alFull[k] = {}; }
+  });
+  const perEnviar = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    /* actitud_<assignatura>_<trimestre>_<codi de l'alumne>. Les claus per
+       POSICIÓ (un número) són d'abans de l'11/9/2026 i no se sap de quin nen
+       són: no es toquen. */
+    const m = /^actitud_(.+)_([123])_([^_]+)$/.exec(k || '');
+    if (!m || /^\d+$/.test(m[3])) continue;
+    const matTrim = m[1] + '_' + m[2];
+    if (alFull[matTrim] && Object.prototype.hasOwnProperty.call(alFull[matTrim], m[3])) continue;
+    let dades = null;
+    try { dades = JSON.parse(localStorage.getItem(k)); } catch (e) { dades = null; }
+    if (!dades || typeof dades !== 'object' || calcMitjanaActitud(dades) === null) continue;
+    if (!perEnviar[matTrim]) perEnviar[matTrim] = { materia: m[1], trimestre: m[2], data: {} };
+    perEnviar[matTrim].data[m[3]] = dades;
+  }
+  Object.keys(perEnviar).forEach(mt => {
+    const p = perEnviar[mt];
+    _desaAlFull({ action: 'saveActitud', materia: p.materia, trimestre: p.trimestre, data: p.data });
   });
 }
 
