@@ -8111,6 +8111,7 @@ function renderCalendari() {
   _renderCal2Grid(year, month, allEvents);
   _renderCal2EventList(allEvents);
   _renderCal2Agendar();
+  _pintaCal2Dia();
   _loadGCalEvents(year, month);
 }
 
@@ -8156,6 +8157,8 @@ async function _loadGCalEvents(year, month) {
         _renderCal2Grid(year, month, allEvents);
         _renderCal2EventList(allEvents);
       }
+      // El Google arriba tard: si la finestra d'un dia d'aquest mes és oberta, que hi surti.
+      _pintaCal2Dia();
     } else {
       /* ⚠ L'AVÍS QUE ES VA POSAR ERA CODI MORT.
 
@@ -8221,7 +8224,7 @@ function _renderCal2Grid(year, month, events) {
     const isToday   = today.getFullYear()===year && today.getMonth()===month && today.getDate()===day;
     const isWeekend = ((startCol+day-1)%7) >= 5;
     const evs       = byDay[day] || [];
-    html += `<div class="cal2-cell${isToday?' cal2-cell-today':''}${isWeekend?' cal2-cell-weekend':''}" onclick="openCal2EventForDay(${year},${month+1},${day})">
+    html += `<div class="cal2-cell${isToday?' cal2-cell-today':''}${isWeekend?' cal2-cell-weekend':''}" onclick="obreCal2Dia(${year},${month+1},${day})">
       <div class="cal2-cell-num">${day}</div>`;
     evs.slice(0,3).forEach(e => {
       const cat      = e.fromGCal ? { color: e.calColor||'#4285F4' } : cal2CatById(e.catId);
@@ -8247,40 +8250,45 @@ function _renderCal2EventList(events) {
     return (!e.data || isNaN(d.getTime())) ? Object.assign({}, e, { _dataDolenta: true }) : e;
   });
   if (!events.length) { list.innerHTML='<p class="fitxa-empty-field" style="padding:12px">Cap event aquest mes.</p>'; return; }
-  list.innerHTML = events.map(e => {
-    const cat = cal2CatById(e.catId);
-    const dat = new Date(e.data);
-    let diaStr = e._dataDolenta
-      ? ('⚠ Data que no s’entén: ' + (e.data || 'buida') + ' — obre l’event i posa-li el dia')
-      : dat.toLocaleDateString('ca-ES', { day:'numeric', month:'long' });
-    // Un event de mes d'un dia ho ha de dir: "del 3 al 5 de maig"
-    if (e.dataFi && e.dataFi > e.data) {
-      const df = new Date(e.dataFi);
-      const mateixAny = df.getFullYear() === dat.getFullYear();
-      const mateixMes = df.getMonth() === dat.getMonth() && mateixAny;
-      /* L'any hi va sempre que el tram en travessi un: sense això, un «Fins
-         al dia» amb l'any mal teclejat es llegia igual que un de bo (segona
-         auditoria, 8/9/2026). */
-      const fmt = { day:'numeric', month:'long' };
-      if (!mateixAny) fmt.year = 'numeric';
-      diaStr = 'del ' + (mateixMes ? dat.getDate() : dat.toLocaleDateString('ca-ES', fmt)) +
-               ' al ' + df.toLocaleDateString('ca-ES', fmt);
-    }
-    const isGCal   = !!e.fromGCal;
-    const barColor = isGCal ? (e.calColor || '#4285F4') : cat.color;
-    const titColor = isGCal ? (e.calColor || '#4285F4') : cat.color;
-    const catLabel = isGCal ? (e.calNom || 'Google Calendar') : cat.nom;
-    const onClick  = isGCal ? '' : `onclick="openCal2EventEdit('${_idJs(e.id)}')"`;
-    return `<div class="cal2-ev-item${isGCal?' cal2-ev-gcal':''}" ${onClick} style="${isGCal?'':'cursor:pointer'}">
-      <div class="cal2-ev-item-bar" style="background:${barColor}"></div>
-      <div class="cal2-ev-item-body">
-        <div class="cal2-ev-item-titol" style="color:${titColor}">${escapeHtml(e.titol)}${isGCal?'<svg class="cal2-gcal-icon" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path fill="#4285F4" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#34A853" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#EA4335" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>':''}</div>
-        <div class="cal2-ev-item-meta">${diaStr}${e.hora?' · '+escapeHtml(e.hora):''} · <strong>${escapeHtml(catLabel)}</strong></div>
-        ${e.desc?`<div class="cal2-ev-item-desc">${escapeHtml(e.desc)}</div>`:''}
-        ${e.link?`<a class="cal2-ev-item-link" href="${_enllacSegur(e.link)}" target="_blank" onclick="event.stopPropagation()">🔗 Enllaç</a>`:''}
-      </div>
-    </div>`;
-  }).join('');
+  list.innerHTML = events.map(e => _cal2EvItemHtml(e)).join('');
+}
+
+/* Una línia de la llista d'events: la del mes (a la dreta del calendari) i
+   la de la finestra d'un dia (`obreCal2Dia`). La mateixa a tots dos llocs, perquè
+   un event es vegi i s'obri igual el miris des d'on el miris. */
+function _cal2EvItemHtml(e) {
+  const cat = cal2CatById(e.catId);
+  const dat = new Date(e.data);
+  let diaStr = e._dataDolenta
+    ? ('⚠ Data que no s’entén: ' + (e.data || 'buida') + ' — obre l’event i posa-li el dia')
+    : dat.toLocaleDateString('ca-ES', { day:'numeric', month:'long' });
+  // Un event de mes d'un dia ho ha de dir: "del 3 al 5 de maig"
+  if (e.dataFi && e.dataFi > e.data) {
+    const df = new Date(e.dataFi);
+    const mateixAny = df.getFullYear() === dat.getFullYear();
+    const mateixMes = df.getMonth() === dat.getMonth() && mateixAny;
+    /* L'any hi va sempre que el tram en travessi un: sense això, un «Fins
+       al dia» amb l'any mal teclejat es llegia igual que un de bo (segona
+       auditoria, 8/9/2026). */
+    const fmt = { day:'numeric', month:'long' };
+    if (!mateixAny) fmt.year = 'numeric';
+    diaStr = 'del ' + (mateixMes ? dat.getDate() : dat.toLocaleDateString('ca-ES', fmt)) +
+             ' al ' + df.toLocaleDateString('ca-ES', fmt);
+  }
+  const isGCal   = !!e.fromGCal;
+  const barColor = isGCal ? (e.calColor || '#4285F4') : cat.color;
+  const titColor = isGCal ? (e.calColor || '#4285F4') : cat.color;
+  const catLabel = isGCal ? (e.calNom || 'Google Calendar') : cat.nom;
+  const onClick  = isGCal ? '' : `onclick="openCal2EventEdit('${_idJs(e.id)}')"`;
+  return `<div class="cal2-ev-item${isGCal?' cal2-ev-gcal':''}" ${onClick} style="${isGCal?'':'cursor:pointer'}">
+    <div class="cal2-ev-item-bar" style="background:${barColor}"></div>
+    <div class="cal2-ev-item-body">
+      <div class="cal2-ev-item-titol" style="color:${titColor}">${escapeHtml(e.titol)}${isGCal?'<svg class="cal2-gcal-icon" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path fill="#4285F4" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#34A853" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#EA4335" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>':''}</div>
+      <div class="cal2-ev-item-meta">${diaStr}${e.hora?' · '+escapeHtml(e.hora):''} · <strong>${escapeHtml(catLabel)}</strong></div>
+      ${e.desc?`<div class="cal2-ev-item-desc">${escapeHtml(e.desc)}</div>`:''}
+      ${e.link?`<a class="cal2-ev-item-link" href="${_enllacSegur(e.link)}" target="_blank" onclick="event.stopPropagation()">🔗 Enllaç</a>`:''}
+    </div>
+  </div>`;
 }
 
 function _renderCal2Agendar() {
@@ -8318,6 +8326,75 @@ function openCal2EventForDay(year, month, day) {
   openCal2Event(null, dateStr);
 }
 function openCal2EventEdit(id) { openCal2Event(id); }
+
+/* ============================================================
+   EL QUE HI HA APUNTAT UN DIA (en Pol, 30/11/2026)
+   ------------------------------------------------------------
+   «Necessito que en el calendari mensual quan cliquis un dia, se t'obri un
+   popup amb tots els esdeveniments apuntats en aquell dia i a sota un botó
+   per afegir-ne un de nou.»
+
+   Abans, clicar un dia obria directament «Nou event», i a la casella només
+   hi caben tres events («+2 més»): els altres no es podien veure des de la
+   graella. Ara clicar el dia obre aquesta finestra amb TOTS els d'aquell dia
+   —els de l'app i els del Google Calendar, i els de més d'un dia que el
+   toquen—, i a sota «+ Afegir un event», amb el dia ja posat.
+
+   Clicar l'etiqueta d'un event a la graella encara l'obre directament.
+
+   La finestra va abans de la de l'event a l'index.html: si des d'aquí se'n
+   obre un, queda per sobre, i en desar-lo o tancar-lo es torna aquí, amb la
+   llista ja posada al dia (`renderCalendari` la repinta).
+   ============================================================ */
+let _cal2DiaObert = null;            // 'AAAA-MM-DD' del dia que s'està mirant, o null
+
+function _cal2DiaStr(year, month, day) {
+  return year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+}
+
+/* Tots els events que toquen aquell dia: els de l'app (també els que van
+   començar l'any d'abans: unes colònies de cap d'any) i els del Google, que
+   ja són a la memòria del mes. */
+function _cal2EventsDelDia(ds) {
+  const y = parseInt(ds.slice(0, 4), 10), m = parseInt(ds.slice(5, 7), 10) - 1;
+  const locals = [...cal2LoadEvents(y - 1), ...cal2LoadEvents(y)].filter(e => _evTocaDia(e, ds));
+  const google = (_cal2GCalCache[y + '-' + m] || []).filter(e => _evTocaDia(e, ds));
+  return _mergeEvents(locals, google);
+}
+
+function obreCal2Dia(year, month, day) {
+  _cal2DiaObert = _cal2DiaStr(year, month, day);
+  _pintaCal2Dia();
+  document.getElementById('cal2DiaOverlay').classList.add('open');
+}
+
+function closeCal2Dia() {
+  _cal2DiaObert = null;
+  document.getElementById('cal2DiaOverlay').classList.remove('open');
+}
+
+function cal2DiaAfegeix() {
+  if (!_cal2DiaObert) return;
+  openCal2Event(null, _cal2DiaObert);
+}
+
+function _pintaCal2Dia() {
+  const ds = _cal2DiaObert;
+  if (!ds) return;
+  const titol = document.getElementById('cal2DiaTitol');
+  const sub   = document.getElementById('cal2DiaSub');
+  const llista = document.getElementById('cal2DiaLlista');
+  if (!titol || !llista) return;
+  const dt = new Date(ds + 'T12:00:00');
+  const nom = dt.toLocaleDateString('ca-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  titol.textContent = nom.charAt(0).toUpperCase() + nom.slice(1);
+  let evs = [];
+  try { evs = _cal2EventsDelDia(ds); } catch (e) { evs = []; }
+  if (sub) sub.textContent = !evs.length ? 'Res apuntat' : (evs.length === 1 ? '1 event' : evs.length + ' events');
+  llista.innerHTML = evs.length
+    ? evs.map(e => _cal2EvItemHtml(e)).join('')
+    : '<p class="fitxa-empty-field" style="padding:8px 0">No hi ha res apuntat aquest dia.</p>';
+}
 
 function openCal2Event(id, prefillDate) {
   _cal2EditEventId = id || null;
