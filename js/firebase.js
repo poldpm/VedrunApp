@@ -31,6 +31,19 @@
    llegir del servidor fins que Firestore porti una còpia feta DESPRÉS.
    Si no, la mestra escriuria una cosa i en recarregar veuria la vella.
 
+   ESCRIURE OBSERVACIONS (v396, apagat: `window.FIREBASE_OBS_ESCRIU = true`)
+   · `saveGrupObs` s'escriu PRIMER a Firestore (grups/<grup>/dades/obs), amb
+     les mateixes comprovacions que el servidor (l'alumne és del grup; si
+     algú hi ha escrit mentre l'editaves, no es trepitja; dues que hi
+     afegeixen alhora se sumen). Dues mestres alhora: Firestore les posa en
+     fila (es desa només si el document no ha canviat des que s'ha llegit;
+     si ha canviat, es torna a llegir i a provar).
+   · Tot seguit, en segon pla, s'envia al servidor de sempre amb el text
+     final, per la cua de desats (`_desaAlFull`): el full «Grups» continua
+     sent una CÒPIA de seguretat completa, i la còpia a la pestanya de notes
+     de la mestra es continua fent. La mestra no ho espera.
+   · Si Firestore falla, es desa pel servidor com sempre.
+
    ⚠ SEGURETAT. La seguretat no és aquí: són les regles de Firestore
    (migracio/firebase/firestore.rules). El carnet de Firebase es guarda
    NOMÉS a la memòria, mai al navegador: l'app comparteix adreça amb el
@@ -53,6 +66,7 @@
   function encesa() { return _base() && (window.FIREBASE_ALUMNES === true || window.FIREBASE_OBS === true); }
   function alumnesEncesos() { return _base() && window.FIREBASE_ALUMNES === true; }
   function obsEncesa() { return _base() && window.FIREBASE_OBS === true; }
+  function obsEscriuEncesa() { return obsEncesa() && window.FIREBASE_OBS_ESCRIU === true; }
   // Per a les proves: el simulador de Firebase en lloc del de debò
   function bases() {
     const e = window.FIREBASE_EMULADOR;
@@ -106,13 +120,58 @@
 
   async function fbDoc(cami) {
     const token = await fbToken();
-    const url = bases().fs + '/projects/' + encodeURIComponent(cfg().projectId) +
-      '/databases/(default)/documents/' + cami.split('/').map(encodeURIComponent).join('/');
-    const r = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
+    const r = await fetch(_url(cami), { headers: { Authorization: 'Bearer ' + token } });
     if (r.status === 404) return null;
     if (!r.ok) throw new Error('Firestore ha dit ' + r.status);
     const d = await r.json();
     return _descamps(d.fields);
+  }
+
+  /* El document amb la seva data de canvi, per poder escriure-hi «només si
+     no ha canviat des que l'he llegit». null si no existeix. */
+  async function fbDocRaw(cami) {
+    const token = await fbToken();
+    const r = await fetch(_url(cami), { headers: { Authorization: 'Bearer ' + token } });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error('Firestore ha dit ' + r.status);
+    const d = await r.json();
+    return { dades: _descamps(d.fields), updateTime: d.updateTime };
+  }
+  function _url(cami) {
+    return bases().fs + '/projects/' + encodeURIComponent(cfg().projectId) +
+      '/databases/(default)/documents/' + cami.split('/').map(encodeURIComponent).join('/');
+  }
+  function _nom(cami) {
+    return 'projects/' + cfg().projectId + '/databases/(default)/documents/' + cami;
+  }
+  /* Escriu uns camps d'un document, NOMÉS si no ha canviat des de `updateTime`
+     (o, sense, només si encara no existeix). Torna false si algú hi ha escrit
+     pel mig. `passat` el posa el servidor de Firestore (no el rellotge de
+     l'ordinador), i les regles ho exigeixen. */
+  async function fbEscriuSiNoHaCanviat(cami, camps, updateTime) {
+    const token = await fbToken();
+    const fields = {};
+    Object.keys(camps).forEach(k => { fields[k] = _valor(camps[k]); });
+    const body = { writes: [{
+      update: { name: _nom(cami), fields: fields },
+      updateMask: { fieldPaths: Object.keys(camps) },
+      updateTransforms: [{ fieldPath: 'passat', setToServerValue: 'REQUEST_TIME' }],
+      currentDocument: updateTime ? { updateTime: updateTime } : { exists: false },
+    }] };
+    const url = bases().fs + '/projects/' + encodeURIComponent(cfg().projectId) + '/databases/(default)/documents:commit';
+    const r = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+                                 body: JSON.stringify(body) });
+    if (r.ok) return true;
+    const d = await r.json().catch(() => ({}));
+    const st = d && d.error && d.error.status;
+    if (st === 'FAILED_PRECONDITION' || st === 'ABORTED' || st === 'NOT_FOUND' || st === 'ALREADY_EXISTS') return false;
+    throw new Error('Firestore no ho ha desat: ' + (st || r.status));
+  }
+  function _valor(v) {
+    if (v === null || v === undefined) return { nullValue: null };
+    if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+    if (typeof v === 'boolean') return { booleanValue: v };
+    return { stringValue: String(v) };
   }
 
   /* ---------- El document del grup → el que tornaria el servidor ----------
@@ -209,6 +268,74 @@
     return { ok: true, obs: obs };
   }
 
+  /* ---------- Desar una observació a Firestore ----------
+     ⚠ Fa EXACTAMENT el que fa `saveGrupObs` del Code.gs (ho vigila
+     eines/comprova-firebase.js, que fa córrer el de debò i compara). */
+  const ERR_NO_ES_DEL_GRUP = g => 'Aquest alumne no surt a la llista de "' + g +
+    '" del full de l\'escola, i una observació desada en un grup que no és el seu ' +
+    'no la tornaria a trobar ningú. NO s\'ha desat. Torna a carregar el grup i, ' +
+    'si continua, digues-ho en Pol.';
+
+  async function obsDesaAFirebase(body) {
+    const grup = String(body.grup || ''), uid = String(body.rowId == null ? '' : body.rowId).trim();
+    const materia = body.materia;
+    if (!grup || !uid || /^\d+$/.test(uid) || !materia) throw new Error('cas que fa el servidor (fila antiga o dades incompletes)');
+    const qui = (typeof loginQui === 'function' && loginQui()) || '';
+    for (let intent = 0; intent < 6; intent++) {
+      const [o, g] = await Promise.all([fbDocRaw('grups/' + grup + '/dades/obs'), fbDocRaw('grups/' + grup)]);
+      if (!g) throw new Error('el grup no és a Firebase');
+      const alumnes = (g.dades && g.dades.alumnes) || {};
+      if (Object.keys(alumnes).length && !alumnes[uid]) return { ok: false, error: ERR_NO_ES_DEL_GRUP(grup) };
+      let obj = {};
+      try { obj = JSON.parse((o && o.dades && o.dades.json) || '{}') || {}; } catch (e) { obj = {}; }
+      const d = Object.assign({}, obj[uid] || {});
+      let text = body.text, fusionat = false;
+      const ara = String(d[materia] || '').trim();
+      const afegit = body.afegit && String(body.afegit).trim();
+      if (body.vist !== undefined && body.vist !== null && !afegit && ara !== String(body.vist).trim()) {
+        return { ok: false, _conflicte: true, text: ara, error: 'Mentre ho editaves, algú altre hi ha escrit. No s\'ha desat.' };
+      }
+      if (body.base !== undefined && body.base !== null && afegit) {
+        if (ara !== String(body.base).trim()) {
+          text = ara ? (ara + ' · ' + afegit) : afegit;
+          fusionat = true;
+        }
+      }
+      if (text && String(text).trim()) d[materia] = String(text).trim();
+      else delete d[materia];
+      if (Object.keys(d).length) obj[uid] = d; else delete obj[uid];
+      const json = JSON.stringify(obj);
+      const ok = await fbEscriuSiNoHaCanviat('grups/' + grup + '/dades/obs',
+        { nom: grup, json: json, quants: Object.keys(obj).length, qui: qui }, o && o.updateTime);
+      if (!ok) continue;                       // algú hi ha escrit pel mig: torna-ho a llegir
+      const final = d[materia] || '';
+      // La còpia al full, en segon pla i per la cua (sobreviu a tancar l'app)
+      try {
+        if (typeof _desaAlFull === 'function') {
+          _desaAlFull({ action: 'saveGrupObs', grup: grup, rowId: uid, materia: materia, text: final,
+                        nomAlumne: body.nomAlumne, _nomesFull: true }, { callat: true });
+        }
+      } catch (e) {}
+      return { ok: true, fusionat: fusionat, text: final };
+    }
+    throw new Error('massa escriptures alhora');
+  }
+
+  /* El que l'app fa servir per no trepitjar el que s'acaba d'escriure
+     (js/app.js: _escriptObs, _escriptEnMarxa, _escriptTs): amb el camí de
+     Firebase s'ha de mantenir igual, perquè ja no passa per appsScriptPost. */
+  async function _ambComptadorsObs(fn) {
+    let eo = null;
+    try { eo = (typeof _escriptObs !== 'undefined') ? _escriptObs : null; } catch (e) {}
+    try { _escriptEnMarxa++; _escriptTs = Date.now(); } catch (e) {}
+    if (eo) { eo.enMarxa++; eo.ts = Date.now(); }
+    try { return await fn(); }
+    finally {
+      try { _escriptEnMarxa--; _escriptTs = Date.now(); } catch (e) {}
+      if (eo) { eo.enMarxa--; eo.ts = Date.now(); }
+    }
+  }
+
   /* ---------- Enganxar-se a l'app ---------- */
   function enganxa() {
     if (typeof window.appsScriptGet !== 'function' || window.appsScriptGet.__firebase) return;
@@ -230,6 +357,16 @@
     if (typeof window.appsScriptPost === 'function' && !window.appsScriptPost.__firebase) {
       const origPost = window.appsScriptPost;
       const nouPost = async function (body) {
+        if (obsEscriuEncesa() && body && body.action === 'saveGrupObs' && !body._nomesFull) {
+          try { return await _ambComptadorsObs(() => obsDesaAFirebase(body)); }
+          catch (e) { try { console.info('[Firebase] desar observació: ' + e.message + ' — pel servidor'); } catch (x) {} }
+        }
+        if (body && body._nomesFull) {
+          // La còpia al full d'una observació que ja és a Firestore: no la
+          // tornis bruta (Firestore ja és més nou que el full).
+          const b = Object.assign({}, body); delete b._nomesFull;
+          return origPost.apply(this, [b].concat([].slice.call(arguments, 1)));
+        }
         if (body && ESCRIUEN_GRUPS.has(body.action)) marcaBrut(body.grup || '*');
         if (body && ESCRIUEN_OBS.has(body.action)) marcaBrut('obs:' + (body.grup || '*'));
         return origPost.apply(this, arguments);
@@ -239,8 +376,8 @@
     }
   }
 
-  window.VedrunaFirebase = { encesa, fbToken, fbDoc, alumnesComServidor, grupDeFirebase, obsDeFirebase,
-                             marcaBrut, esBrut, enganxa };
+  window.VedrunaFirebase = { encesa, fbToken, fbDoc, fbDocRaw, alumnesComServidor, grupDeFirebase, obsDeFirebase,
+                             obsDesaAFirebase, marcaBrut, esBrut, enganxa };
   enganxa();
 
   /* Entrar a Firebase en segon pla tot just obrir l'app. Provat a l'app
