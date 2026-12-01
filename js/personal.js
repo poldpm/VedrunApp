@@ -1103,3 +1103,34 @@ window.IA_COST   = true;
    posaràs com a possible actualització». Eines → Anàlisi del curs.
    ============================================================ */
 window.EINES_ANALISI = true;
+
+/* ============================================================
+   FIREBASE — LA PROVA DE LA MUDANÇA, NOMÉS A L'APP D'EN POL
+   ------------------------------------------------------------
+   1/12/2026. La llista d'alumnes dels grups es llegeix de Firebase
+   (js/firebase.js) i no de l'Apps Script. Si Firebase falla per
+   qualsevol cosa, es demana al servidor de sempre. Les notes i tota
+   la resta continuen anant al full, com sempre.
+
+   Mentre duri la prova, un avís petit diu d'on han vingut els alumnes
+   i quant han trigat. Per apagar-ho tot: treure aquest bloc.
+   ============================================================ */
+window.FIREBASE_ALUMNES = true;
+(function () {
+  var orig = window.appsScriptGet;
+  if (typeof orig !== 'function') return;
+  window.appsScriptGet = async function (params) {
+    var abans = window.FIREBASE_DARRERA;
+    var t0 = Date.now();
+    var r = await orig.apply(this, arguments);
+    try {
+      if (params && params.action === 'getGrupAlumnes' && !params._fons && typeof showToast === 'function') {
+        var d = window.FIREBASE_DARRERA, ms = Date.now() - t0;
+        var seg = function (x) { return (x / 1000).toFixed(2).replace('.', ','); };
+        if (d && d !== abans) showToast('⚡ ' + params.grup + ': alumnes de Firebase en ' + seg(d.ms) + ' s', 'info');
+        else if (ms > 80) showToast(params.grup + ': alumnes del servidor en ' + seg(ms) + ' s', 'info');
+      }
+    } catch (e) {}
+    return r;
+  };
+})();
