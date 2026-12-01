@@ -1117,3 +1117,7 @@ window.EINES_ANALISI = true;
    ============================================================ */
 window.FIREBASE_ALUMNES = true;
 window.FIREBASE_OBS = true;
+/* v396: les observacions dels grups es DESEN primer a Firebase i, en segon
+   pla, al full (que continua sent la còpia de seguretat). Per tornar a
+   desar-les només al full: treure aquesta línia. */
+window.FIREBASE_OBS_ESCRIU = true;
