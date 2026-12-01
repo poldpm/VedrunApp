@@ -1121,3 +1121,7 @@ window.FIREBASE_OBS = true;
    pla, al full (que continua sent la còpia de seguretat). Per tornar a
    desar-les només al full: treure aquesta línia. */
 window.FIREBASE_OBS_ESCRIU = true;
+/* v397: els registres d'aula es llegeixen de Firebase. Desar continua anant
+   al full com sempre, i quan el servidor ho confirma se'n copia el mateix a
+   Firebase. Per tornar a llegir-los del full: treure aquesta línia. */
+window.FIREBASE_REGISTRES = true;
