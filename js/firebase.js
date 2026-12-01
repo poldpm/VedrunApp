@@ -44,6 +44,19 @@
      de la mestra es continua fent. La mestra no ho espera.
    · Si Firestore falla, es desa pel servidor com sempre.
 
+   ELS REGISTRES D'AULA (v397, apagat: `window.FIREBASE_REGISTRES = true`)
+   · Són del full PERSONAL de la mestra: a Firestore, a
+     `privat/<correu>/registres/<pestanya>`, i les regles només els deixen
+     veure i tocar a ella.
+   · `getRegistre` es llegeix d'allà, amb EXACTAMENT la forma del servidor.
+   · DESAR NO CANVIA: la casella va al servidor per la cua de sempre. Quan
+     el servidor contesta que l'ha desada —i a quina fila—, aquí es copia el
+     mateix a Firestore. Firebase SEGUEIX el full, mai no se n'avança: no cal
+     copiar cap regla del servidor per saber on va cada creu.
+   · Columna nova o esborrada, alumnes reordenats, o qualsevol cosa que no
+     es pugui copiar exacta: aquell registre torna al servidor fins que
+     l'eina del quart d'hora en porti una còpia més nova.
+
    ⚠ SEGURETAT. La seguretat no és aquí: són les regles de Firestore
    (migracio/firebase/firestore.rules). El carnet de Firebase es guarda
    NOMÉS a la memòria, mai al navegador: l'app comparteix adreça amb el
@@ -67,6 +80,16 @@
   function alumnesEncesos() { return _base() && window.FIREBASE_ALUMNES === true; }
   function obsEncesa() { return _base() && window.FIREBASE_OBS === true; }
   function obsEscriuEncesa() { return obsEncesa() && window.FIREBASE_OBS_ESCRIU === true; }
+  function registresEncesos() { return _base() && window.FIREBASE_REGISTRES === true; }
+  function _correu() { return String((typeof loginQui === 'function' && loginQui()) || '').trim().toLowerCase(); }
+  /* El nom de la pestanya de registre: EXACTAMENT `_nomFullRegistre` del Code.gs */
+  function nomFullRegistre(grup) {
+    let g = (grup || '').toString().trim();
+    if (!g) return 'Registres d\'aula';
+    g = g.replace(/[:\\\/\?\*\[\]]/g, '-');
+    const nom = 'Registres ' + g;
+    return nom.length > 99 ? nom.slice(0, 99) : nom;
+  }
   // Per a les proves: el simulador de Firebase en lloc del de debò
   function bases() {
     const e = window.FIREBASE_EMULADOR;
@@ -241,7 +264,7 @@
   }
   function esBrut(clau, passat) {
     const b = _brut();
-    const tots = /^obs:/.test(clau) ? 'obs:*' : '*';
+    const tots = /^obs:/.test(clau) ? 'obs:*' : /^reg:/.test(clau) ? 'reg:*' : '*';
     const quan = Math.max(b[clau] || 0, b[tots] || 0);
     const copia = passat instanceof Date ? passat.getTime() : 0;
     return quan > 0 && copia <= quan;
@@ -284,6 +307,8 @@
     for (let intent = 0; intent < 6; intent++) {
       const [o, g] = await Promise.all([fbDocRaw('grups/' + grup + '/dades/obs'), fbDocRaw('grups/' + grup)]);
       if (!g) throw new Error('el grup no és a Firebase');
+      // Pendent de posar-se al dia (s'hi ha escrit pel servidor): pel servidor, i que l'eina ho refaci
+      if (esBrut('obs:' + grup, o && o.dades && o.dades.passat)) throw new Error('les observacions estan pendents de la còpia nova');
       const alumnes = (g.dades && g.dades.alumnes) || {};
       if (Object.keys(alumnes).length && !alumnes[uid]) return { ok: false, error: ERR_NO_ES_DEL_GRUP(grup) };
       let obj = {};
@@ -336,6 +361,50 @@
     }
   }
 
+  /* ---------- Els registres d'aula ---------- */
+  async function registreDeFirebase(grup) {
+    const correu = _correu();
+    if (!correu) throw new Error('no sé qui és la mestra');
+    const tab = nomFullRegistre(grup);
+    const doc = await fbDoc('privat/' + correu + '/registres/' + tab);
+    if (!doc) throw new Error('aquest registre no és a Firebase');
+    if (esBrut('reg:' + tab, doc.passat)) throw new Error('el registre ha canviat després de la darrera còpia');
+    return Object.assign({ ok: true }, JSON.parse(doc.json || '{}'));
+  }
+
+  /* Copia a Firestore les caselles que el servidor ACABA DE DESAR, a la
+     fila que ell diu. Si alguna cosa no quadra, el registre queda «brut» i
+     es tornarà a llegir del servidor. */
+  async function registreSegueixElServidor(body, r) {
+    const tab = nomFullRegistre(body.grup);
+    const correu = _correu();
+    if (!correu) throw new Error('no sé qui és la mestra');
+    const cami = 'privat/' + correu + '/registres/' + tab;
+    const bons = ((r && r.resultats) || []).filter(x => x && x.ok && x.fila && body.canvis && body.canvis[x.i]);
+    if (!bons.length) return;
+    for (let intent = 0; intent < 6; intent++) {
+      const d = await fbDocRaw(cami);
+      if (!d) throw new Error('aquest registre encara no és a Firebase');
+      /* Si ja estava pendent de posar-se al dia (una columna nova…), no s'hi
+         copia res: escriure-hi faria creure que torna a estar al dia, i li
+         faltaria allò. Es queda brut fins que l'eina el refaci. */
+      if (esBrut('reg:' + tab, d.dades && d.dades.passat)) throw new Error('el registre està pendent de la còpia nova');
+      const obj = JSON.parse((d.dades && d.dades.json) || '{}');
+      const items = obj.items || [], data = obj.data || {}, rowNoms = obj.rowNoms || [];
+      for (const x of bons) {
+        const c = body.canvis[x.i];
+        const id = String(parseInt(c.itemId, 10));
+        const it = items.filter(t => String(t.id) === id).pop();
+        const pos = x.fila - 2;
+        if (!it || !data[id] || pos < 0 || pos >= rowNoms.length) throw new Error('no sé on va la casella (columna o fila nova)');
+        data[id][pos] = it.tipus === 'checkbox' ? (c.value === true) : (c.value ? String(c.value) : '');
+      }
+      const ok = await fbEscriuSiNoHaCanviat(cami, { nom: tab, json: JSON.stringify(obj), qui: correu }, d.updateTime);
+      if (ok) return;
+    }
+    throw new Error('massa escriptures alhora');
+  }
+
   /* ---------- Enganxar-se a l'app ---------- */
   function enganxa() {
     if (typeof window.appsScriptGet !== 'function' || window.appsScriptGet.__firebase) return;
@@ -344,6 +413,10 @@
       if (alumnesEncesos() && params && params.action === 'getGrupAlumnes' && params.grup) {
         try { return await grupDeFirebase(String(params.grup)); }
         catch (e) { try { console.info('[Firebase] ' + params.grup + ': ' + e.message + ' — es demana al servidor'); } catch (x) {} }
+      }
+      if (registresEncesos() && params && params.action === 'getRegistre') {
+        try { return await registreDeFirebase(params.grup); }
+        catch (e) { try { console.info('[Firebase] registre: ' + e.message + ' — es demana al servidor'); } catch (x) {} }
       }
       if (obsEncesa() && params && params.action === 'getGrupObs' && params.grup) {
         try { return await obsDeFirebase(String(params.grup)); }
@@ -367,6 +440,22 @@
           const b = Object.assign({}, body); delete b._nomesFull;
           return origPost.apply(this, [b].concat([].slice.call(arguments, 1)));
         }
+        if (body && registresEncesos()) {
+          // Canvis d'estructura del registre: no es copien, es torna a llegir del servidor
+          if (body.action === 'addRegistreItem' || body.action === 'deleteRegistreItem') marcaBrut('reg:' + nomFullRegistre(body.grup));
+          if (body.action === 'updateRegistreCell' || body.action === 'syncAlumnesARegistre') marcaBrut('reg:*');
+          if (body.action === 'desaCaselles' && body.tipus === 'registre') {
+            const r = await origPost.apply(this, arguments);
+            try {
+              if (r && r.ok) await registreSegueixElServidor(body, r);
+              else marcaBrut('reg:' + nomFullRegistre(body.grup));
+            } catch (e) {
+              marcaBrut('reg:' + nomFullRegistre(body.grup));
+              try { console.info('[Firebase] registre: ' + e.message + ' — es llegirà del servidor'); } catch (x) {}
+            }
+            return r;
+          }
+        }
         if (body && ESCRIUEN_GRUPS.has(body.action)) marcaBrut(body.grup || '*');
         if (body && ESCRIUEN_OBS.has(body.action)) marcaBrut('obs:' + (body.grup || '*'));
         return origPost.apply(this, arguments);
@@ -377,7 +466,8 @@
   }
 
   window.VedrunaFirebase = { encesa, fbToken, fbDoc, fbDocRaw, alumnesComServidor, grupDeFirebase, obsDeFirebase,
-                             obsDesaAFirebase, marcaBrut, esBrut, enganxa };
+                             obsDesaAFirebase, registreDeFirebase, registreSegueixElServidor, nomFullRegistre,
+                             marcaBrut, esBrut, enganxa };
   enganxa();
 
   /* Entrar a Firebase en segon pla tot just obrir l'app. Provat a l'app
