@@ -1,5 +1,5 @@
 /* Service Worker — cache PWA + notificacions a les 7h */
-const CACHE = 'vedruna-v393';
+const CACHE = 'vedruna-v394';
 const ASSETS = [
   './', './index.html', './manual.html', './css/main.css',
   './js/espera.js', './js/pdfhorari.js', './js/millores.js', './js/rol.js', './js/config.local.js', './js/memoria.js', './js/login.js', './js/app.js', './js/notes.js', './js/seients.js', './js/perfil.js', './js/grupview.js', './js/postits.js', './js/llibreta.js', './js/horari.js', './js/gwrite.js', './js/rubriques.js', './js/docents.js', './js/coordinacio.js', './js/regdocents.js', './js/segentrevistes.js', './js/horariclaustre-dades.js', './js/horariclaustre.js', './js/entrevistes.js', './js/notescomp.js', './js/reunions.js', './js/versio.js',
@@ -11,6 +11,8 @@ const ASSETS = [
      mestra. Sense connexió, l'app s'obria a mitges i just aquella part no
      hi era. Les sis imatges són els enllaços de la portada. */
   './js/personal.js',
+  /* Firebase (1/12/2026): neix apagat, però hi ha de ser igualment. */
+  './js/firebase-config.js', './js/firebase.js',
   /* ⚠ Els dos de les rúbriques d'avaluació hi faltaven (v256): connectada
      funcionava, perquè el navegador se'ls acabava guardant sols, però sense
      connexió l'eina no hi era. És el mateix forat del 6/9/2026 amb el

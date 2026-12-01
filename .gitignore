@@ -19,3 +19,6 @@ node_modules/
 biblioteca/
 pont/
 .qa/
+
+# La carpeta que es prepara per pujar al web de l escola
+_publica/

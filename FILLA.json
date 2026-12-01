@@ -1,13 +1,13 @@
 {
   "mestra": "Pol",
-  "mareVersio": "v393",
+  "mareVersio": "v394",
   "propis": [
     "manual.html",
     "manifest.webmanifest",
     "manifest.json"
   ],
   "rol": "tutor",
-  "sincronitzat": "2026-11-30",
+  "sincronitzat": "2026-12-01",
   "fitxersMare": [
     ".gitignore",
     "CLAUDE.md",
@@ -45,6 +45,8 @@
     "js/docents.js",
     "js/entrevistes.js",
     "js/espera.js",
+    "js/firebase-config.js",
+    "js/firebase.js",
     "js/grupview.js",
     "js/gwrite.js",
     "js/horari.js",
