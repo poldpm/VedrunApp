@@ -1112,9 +1112,9 @@ window.EINES_ANALISI = true;
    qualsevol cosa, es demana al servidor de sempre. Les notes i tota
    la resta continuen anant al full, com sempre.
 
-   Mentre duri la prova, un avís petit diu d'on han vingut els alumnes
-   i les observacions, i quant han trigat; també quan l'app les refresca
-   en segon pla. Per apagar-ho tot: treure aquest bloc.
+   Mentre duri la prova, un avís petit per a CADA petició de l'app: què
+   demana, si ve de Firebase (⚡) o del servidor (🐢) i quant triga.
+   Per apagar-ho tot: treure aquest bloc.
    ============================================================ */
 window.FIREBASE_ALUMNES = true;
 window.FIREBASE_OBS = true;      // v395: les observacions dels grups, també
@@ -1128,25 +1128,22 @@ window.FIREBASE_OBS = true;      // v395: les observacions dels grups, també
   window.appsScriptGet = async function (params) {
     var abans = window.FIREBASE_DARRERA, abansObs = window.FIREBASE_DARRERA_OBS;
     var t0 = Date.now(), entrar = 0;
-    if (params && params.action === 'getGrupAlumnes' && FB) {
+    if (params && (params.action === 'getGrupAlumnes' || params.action === 'getGrupObs') && FB) {
       var te = Date.now();
       try { await FB.fbToken(); } catch (e) {}
       entrar = Date.now() - te;
     }
     var r = await orig.apply(this, arguments);
     try {
-      if (params && params.action === 'getGrupAlumnes' && typeof showToast === 'function') {
-        var d = window.FIREBASE_DARRERA, ms = Date.now() - t0;
+      /* Durant la prova: un avís per a CADA petició que fa l'app, per veure
+         on es perd el temps (què demana, d'on ho treu i quant triga). */
+      if (params && params.action && typeof showToast === 'function') {
         var seg = function (x) { return (x / 1000).toFixed(2).replace('.', ','); };
-        if (d && d !== abans) showToast('⚡ ' + params.grup + ': Firebase en ' + seg(entrar + d.ms) +
-                                        ' s (entrar ' + seg(entrar) + ' + llegir ' + seg(d.ms) + ')', 'info');
-        else if (ms > 80) showToast(params.grup + ': alumnes del servidor en ' + seg(ms) + ' s', 'info');
-      }
-      if (params && params.action === 'getGrupObs' && typeof showToast === 'function') {
-        var o = window.FIREBASE_DARRERA_OBS, ms2 = Date.now() - t0;
-        var seg2 = function (x) { return (x / 1000).toFixed(2).replace('.', ','); };
-        if (o && o !== abansObs) showToast('⚡ ' + params.grup + ': observacions de Firebase en ' + seg2(o.ms) + ' s', 'info');
-        else if (ms2 > 80) showToast(params.grup + ': observacions del servidor en ' + seg2(ms2) + ' s', 'info');
+        var nom = params.action + (params.grup ? ' ' + params.grup : '') + (params._fons ? ' (de fons)' : '');
+        var d = window.FIREBASE_DARRERA, o = window.FIREBASE_DARRERA_OBS, ms = Date.now() - t0;
+        if (params.action === 'getGrupAlumnes' && d && d !== abans) showToast('⚡ ' + nom + ': Firebase en ' + seg(entrar + d.ms) + ' s', 'info');
+        else if (params.action === 'getGrupObs' && o && o !== abansObs) showToast('⚡ ' + nom + ': Firebase en ' + seg(entrar + o.ms) + ' s', 'info');
+        else if (ms > 80) showToast('🐢 ' + nom + ': servidor en ' + seg(ms) + ' s', 'info');
       }
     } catch (e) {}
     return r;
