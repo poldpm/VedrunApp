@@ -1125,3 +1125,7 @@ window.FIREBASE_OBS_ESCRIU = true;
    al full com sempre, i quan el servidor ho confirma se'n copia el mateix a
    Firebase. Per tornar a llegir-los del full: treure aquesta línia. */
 window.FIREBASE_REGISTRES = true;
+/* v398: les notes es llegeixen de Firebase. Desar continua anant al full
+   com sempre, i quan el servidor ho confirma es col·loquen a Firebase. Per
+   tornar a llegir-les del full: treure aquesta línia. */
+window.FIREBASE_NOTES = true;
