@@ -57,6 +57,15 @@
      es pugui copiar exacta: aquell registre torna al servidor fins que
      l'eina del quart d'hora en porti una còpia més nova.
 
+   LES NOTES (v398, apagat: `window.FIREBASE_NOTES = true`)
+   · `privat/<correu>/notes/<pestanya>`, amb el que tornaria `getNotes`.
+   · Desar no canvia (cua → servidor). Quan el servidor diu quines ha desat,
+     es col·loquen a Firestore a la fila de l'alumne, buscant-lo pel nom amb
+     la MATEIXA regla que el servidor (`_normNom`, copiada aquí). Alumne no
+     trobat, fila nova, activitat nova o esborrada, comentaris, categories,
+     actitud, la Carpeta (que s'escampa a Mates i Català)…: aquella pestanya
+     torna al servidor fins a la còpia nova.
+
    ⚠ SEGURETAT. La seguretat no és aquí: són les regles de Firestore
    (migracio/firebase/firestore.rules). El carnet de Firebase es guarda
    NOMÉS a la memòria, mai al navegador: l'app comparteix adreça amb el
@@ -81,6 +90,35 @@
   function obsEncesa() { return _base() && window.FIREBASE_OBS === true; }
   function obsEscriuEncesa() { return obsEncesa() && window.FIREBASE_OBS_ESCRIU === true; }
   function registresEncesos() { return _base() && window.FIREBASE_REGISTRES === true; }
+  function notesEncesos() { return _base() && window.FIREBASE_NOTES === true; }
+
+  /* EXACTAMENT el que fa el Code.gs: MATERIA_NOM, _materiaNomBase,
+     _notesTabName, _normNom, MATERIES_AMB_CARPETA, _esCarpeta_. */
+  const MATERIA_NOM = { general: 'General', matematiques: 'Matemàtiques', catala: 'Català',
+    medi: 'Medi Natural', musica: 'Música', angles: 'Anglès', carpeta: 'Carpeta Viatgera',
+    carpetaviatgera: 'Carpeta Viatgera' };
+  const MATERIES_AMB_CARPETA = ['matematiques', 'catala'];
+  function _materiaNomBase(m) {
+    if (MATERIA_NOM[m]) return MATERIA_NOM[m];
+    if (!m) return '';
+    return m.charAt(0).toUpperCase() + m.slice(1);
+  }
+  function nomPestanyaNotes(materia, trimestre, grup) {
+    const base = _materiaNomBase(materia);
+    if (grup && grup.toString().trim()) return trimestre + 'T_' + base + '_' + grup.toString().trim();
+    return trimestre + 'T_' + base;
+  }
+  function _normNom(s) {
+    if (!s) return '';
+    s = s.toString();
+    s = s.replace(/\([^)]*\)/g, '');
+    s = s.replace(/[*⭐⚠]/g, '');
+    s = s.replace(/([a-zàèéíòóúçñ])([A-ZÀÈÉÍÒÓÚÇÑ])/g, '$1 $2');
+    s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    s = s.toLowerCase().replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+    return s;
+  }
+  function _esCarpeta(m) { return m === 'carpeta' || m === 'carpetaviatgera'; }
   function _correu() { return String((typeof loginQui === 'function' && loginQui()) || '').trim().toLowerCase(); }
   /* El nom de la pestanya de registre: EXACTAMENT `_nomFullRegistre` del Code.gs */
   function nomFullRegistre(grup) {
@@ -264,7 +302,7 @@
   }
   function esBrut(clau, passat) {
     const b = _brut();
-    const tots = /^obs:/.test(clau) ? 'obs:*' : /^reg:/.test(clau) ? 'reg:*' : '*';
+    const tots = /^obs:/.test(clau) ? 'obs:*' : /^reg:/.test(clau) ? 'reg:*' : /^not:/.test(clau) ? 'not:*' : '*';
     const quan = Math.max(b[clau] || 0, b[tots] || 0);
     const copia = passat instanceof Date ? passat.getTime() : 0;
     return quan > 0 && copia <= quan;
@@ -405,6 +443,70 @@
     throw new Error('massa escriptures alhora');
   }
 
+  /* ---------- Les notes ---------- */
+  async function notesDeFirebase(materia, trimestre, grup) {
+    const correu = _correu();
+    if (!correu) throw new Error('no sé qui és la mestra');
+    if (!materia || !trimestre) throw new Error('falten paràmetres');
+    const tab = nomPestanyaNotes(materia, trimestre, grup);
+    if (tab.indexOf('/') !== -1) throw new Error('nom de pestanya que no pot ser un document');
+    const doc = await fbDoc('privat/' + correu + '/notes/' + tab);
+    if (!doc) throw new Error('aquestes notes no són a Firebase');
+    if (esBrut('not:' + tab, doc.passat)) throw new Error('les notes han canviat després de la darrera còpia');
+    const r = Object.assign({ ok: true }, JSON.parse(doc.json || '{}'));
+    delete r._filesSenars;            // marca de l'eina, no és del servidor
+    return r;
+  }
+
+  /* Col·loca a Firestore les notes que el servidor ACABA DE DESAR, a la fila
+     de l'alumne, buscat pel nom com fa ell. Si alguna no es pot col·locar
+     amb seguretat, error → la pestanya queda bruta. */
+  async function notesSegueixenElServidor(body, r) {
+    const tab = nomPestanyaNotes(body.materia, body.trimestre, body.grup);
+    const correu = _correu();
+    if (!correu) throw new Error('no sé qui és la mestra');
+    const cami = 'privat/' + correu + '/notes/' + tab;
+    const bons = ((r && r.resultats) || []).filter(x => x && x.ok && body.canvis && body.canvis[x.i]);
+    if (!bons.length) return;
+    for (let intent = 0; intent < 6; intent++) {
+      const d = await fbDocRaw(cami);
+      if (!d) throw new Error('aquestes notes encara no són a Firebase');
+      if (esBrut('not:' + tab, d.dades && d.dades.passat)) throw new Error('les notes estan pendents de la còpia nova');
+      const obj = JSON.parse((d.dades && d.dades.json) || '{}');
+      if (obj._filesSenars) throw new Error('pestanya amb noms a files on el servidor els trobaria i jo no');
+      const items = obj.items || [], valors = obj.valors || {}, ne = obj.noEntregats || {}, rowNoms = obj.rowNoms || [];
+      const filesDe = {};
+      rowNoms.forEach((n, pos) => { const k = _normNom(n); if (!k) return; (filesDe[k] = filesDe[k] || []).push(pos); });
+      for (const x of bons) {
+        const c = body.canvis[x.i];
+        const id = String(parseInt(c.itemId, 10));
+        if (!items.some(t => String(t.id) === id) || !valors[id]) throw new Error('activitat que Firebase no té');
+        const k = c.nom ? _normNom(c.nom) : '';
+        let oc = parseInt(c.oc, 10); if (isNaN(oc) || oc < 0) oc = 0;
+        if (!k || !filesDe[k] || filesDe[k][oc] === undefined) throw new Error('alumne que no sé on és: ' + (c.nom || '(sense nom)'));
+        const pos = filesDe[k][oc];
+        const eraNE = !!(ne[id] && ne[id][pos]);
+        if (c.ne === true) {
+          valors[id][pos] = 0; (ne[id] = ne[id] || {})[pos] = true;
+        } else {
+          const p = c.punts;
+          if (c.ne !== false && eraNE && (p === 0 || p === '' || p === null || p === undefined)) continue;  // com el servidor
+          let val = (p === '' || p === null || p === undefined) ? '' : parseFloat(p);
+          if (val !== '' && isNaN(val)) val = '';
+          valors[id][pos] = val;
+          if (ne[id]) { delete ne[id][pos]; if (!Object.keys(ne[id]).length) delete ne[id]; }
+        }
+      }
+      obj.valors = valors; obj.noEntregats = ne;
+      const ok = await fbEscriuSiNoHaCanviat(cami, { nom: tab, json: JSON.stringify(obj), qui: correu }, d.updateTime);
+      if (ok) return;
+    }
+    throw new Error('massa escriptures alhora');
+  }
+  // Les accions de notes que canvien la forma de la pestanya: tornar al servidor
+  const NOTES_ESTRUCTURA = new Set(['addNotaItem', 'deleteNotaItem', 'saveNotaCats', 'saveNotaComentari',
+    'updateActitudBatch', 'updateActitud', 'updateNota', 'setNoEntregat']);
+
   /* ---------- Enganxar-se a l'app ---------- */
   function enganxa() {
     if (typeof window.appsScriptGet !== 'function' || window.appsScriptGet.__firebase) return;
@@ -413,6 +515,10 @@
       if (alumnesEncesos() && params && params.action === 'getGrupAlumnes' && params.grup) {
         try { return await grupDeFirebase(String(params.grup)); }
         catch (e) { try { console.info('[Firebase] ' + params.grup + ': ' + e.message + ' — es demana al servidor'); } catch (x) {} }
+      }
+      if (notesEncesos() && params && params.action === 'getNotes') {
+        try { return await notesDeFirebase(params.materia, params.trimestre, params.grup); }
+        catch (e) { try { console.info('[Firebase] notes: ' + e.message + ' — es demanen al servidor'); } catch (x) {} }
       }
       if (registresEncesos() && params && params.action === 'getRegistre') {
         try { return await registreDeFirebase(params.grup); }
@@ -439,6 +545,25 @@
           // tornis bruta (Firestore ja és més nou que el full).
           const b = Object.assign({}, body); delete b._nomesFull;
           return origPost.apply(this, [b].concat([].slice.call(arguments, 1)));
+        }
+        if (body && notesEncesos()) {
+          const marcaNotes = () => {
+            marcaBrut('not:' + nomPestanyaNotes(body.materia, body.trimestre, body.grup));
+            // La Carpeta s'escampa a Mates i Català del mateix trimestre i grup
+            if (_esCarpeta(body.materia)) MATERIES_AMB_CARPETA.forEach(m => marcaBrut('not:' + nomPestanyaNotes(m, body.trimestre, body.grup)));
+          };
+          if (NOTES_ESTRUCTURA.has(body.action)) marcaNotes();
+          if (body.action === 'desaCaselles' && body.tipus === 'notes') {
+            const r = await origPost.apply(this, arguments);
+            try {
+              if (r && r.ok && !_esCarpeta(body.materia)) await notesSegueixenElServidor(body, r);
+              else marcaNotes();
+            } catch (e) {
+              marcaNotes();
+              try { console.info('[Firebase] notes: ' + e.message + ' — es llegiran del servidor'); } catch (x) {}
+            }
+            return r;
+          }
         }
         if (body && registresEncesos()) {
           // Canvis d'estructura del registre: no es copien, es torna a llegir del servidor
@@ -467,6 +592,7 @@
 
   window.VedrunaFirebase = { encesa, fbToken, fbDoc, fbDocRaw, alumnesComServidor, grupDeFirebase, obsDeFirebase,
                              obsDesaAFirebase, registreDeFirebase, registreSegueixElServidor, nomFullRegistre,
+                             notesDeFirebase, notesSegueixenElServidor, nomPestanyaNotes, _normNom,
                              marcaBrut, esBrut, enganxa };
   enganxa();
 
