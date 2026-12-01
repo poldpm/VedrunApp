@@ -1119,15 +1119,25 @@ window.FIREBASE_ALUMNES = true;
 (function () {
   var orig = window.appsScriptGet;
   if (typeof orig !== 'function') return;
+  var FB = window.VedrunaFirebase;
+  /* Entrar a Firebase en segon pla tot just obrir l'app, perquè la primera
+     llista d'alumnes no hagi d'esperar-ho (prova de l'1/12/2026). */
+  setTimeout(function () { try { FB && FB.fbToken().catch(function () {}); } catch (e) {} }, 2500);
   window.appsScriptGet = async function (params) {
     var abans = window.FIREBASE_DARRERA;
-    var t0 = Date.now();
+    var t0 = Date.now(), entrar = 0;
+    if (params && params.action === 'getGrupAlumnes' && FB) {
+      var te = Date.now();
+      try { await FB.fbToken(); } catch (e) {}
+      entrar = Date.now() - te;
+    }
     var r = await orig.apply(this, arguments);
     try {
       if (params && params.action === 'getGrupAlumnes' && !params._fons && typeof showToast === 'function') {
         var d = window.FIREBASE_DARRERA, ms = Date.now() - t0;
         var seg = function (x) { return (x / 1000).toFixed(2).replace('.', ','); };
-        if (d && d !== abans) showToast('⚡ ' + params.grup + ': alumnes de Firebase en ' + seg(d.ms) + ' s', 'info');
+        if (d && d !== abans) showToast('⚡ ' + params.grup + ': Firebase en ' + seg(entrar + d.ms) +
+                                        ' s (entrar ' + seg(entrar) + ' + llegir ' + seg(d.ms) + ')', 'info');
         else if (ms > 80) showToast(params.grup + ': alumnes del servidor en ' + seg(ms) + ' s', 'info');
       }
     } catch (e) {}
