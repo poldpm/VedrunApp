@@ -54,8 +54,12 @@
      mateix a Firestore. Firebase SEGUEIX el full, mai no se n'avança: no cal
      copiar cap regla del servidor per saber on va cada creu.
    · Columna nova o esborrada, alumnes reordenats, o qualsevol cosa que no
-     es pugui copiar exacta: aquell registre torna al servidor fins que
-     l'eina del quart d'hora en porti una còpia més nova.
+     es pugui copiar exacta: aquell registre torna al servidor, i amb la
+     seva resposta es fa la còpia nova (v399, veure llegeixPersonal).
+   · CADA APP ES COPIA SOLA LES SEVES DADES (v399): si una pestanya no és a
+     Firebase, es llegeix del servidor i la resposta s'hi desa; si la còpia
+     té més de 4 hores, se'n demana una de nova en segon pla. L'eina no ha
+     de poder llegir el full personal de ningú.
 
    LES NOTES (v398, apagat: `window.FIREBASE_NOTES = true`)
    · `privat/<correu>/notes/<pestanya>`, amb el que tornaria `getNotes`.
@@ -400,16 +404,6 @@
   }
 
   /* ---------- Els registres d'aula ---------- */
-  async function registreDeFirebase(grup) {
-    const correu = _correu();
-    if (!correu) throw new Error('no sé qui és la mestra');
-    const tab = nomFullRegistre(grup);
-    const doc = await fbDoc('privat/' + correu + '/registres/' + tab);
-    if (!doc) throw new Error('aquest registre no és a Firebase');
-    if (esBrut('reg:' + tab, doc.passat)) throw new Error('el registre ha canviat després de la darrera còpia');
-    return Object.assign({ ok: true }, JSON.parse(doc.json || '{}'));
-  }
-
   /* Copia a Firestore les caselles que el servidor ACABA DE DESAR, a la
      fila que ell diu. Si alguna cosa no quadra, el registre queda «brut» i
      es tornarà a llegir del servidor. */
@@ -444,20 +438,6 @@
   }
 
   /* ---------- Les notes ---------- */
-  async function notesDeFirebase(materia, trimestre, grup) {
-    const correu = _correu();
-    if (!correu) throw new Error('no sé qui és la mestra');
-    if (!materia || !trimestre) throw new Error('falten paràmetres');
-    const tab = nomPestanyaNotes(materia, trimestre, grup);
-    if (tab.indexOf('/') !== -1) throw new Error('nom de pestanya que no pot ser un document');
-    const doc = await fbDoc('privat/' + correu + '/notes/' + tab);
-    if (!doc) throw new Error('aquestes notes no són a Firebase');
-    if (esBrut('not:' + tab, doc.passat)) throw new Error('les notes han canviat després de la darrera còpia');
-    const r = Object.assign({ ok: true }, JSON.parse(doc.json || '{}'));
-    delete r._filesSenars;            // marca de l'eina, no és del servidor
-    return r;
-  }
-
   /* Col·loca a Firestore les notes que el servidor ACABA DE DESAR, a la fila
      de l'alumne, buscat pel nom com fa ell. Si alguna no es pot col·locar
      amb seguretat, error → la pestanya queda bruta. */
@@ -507,6 +487,52 @@
   const NOTES_ESTRUCTURA = new Set(['addNotaItem', 'deleteNotaItem', 'saveNotaCats', 'saveNotaComentari',
     'updateActitudBatch', 'updateActitud', 'updateNota', 'setNoEntregat']);
 
+  /* ---------- Llegir el full personal (notes, registres) ----------
+     · Si a Firebase hi és i no està brut: d'allà. I si la còpia té més de
+       REFRESC_MS, se'n demana una de nova al servidor en segon pla.
+     · Si no hi és o està brut: al servidor com sempre, i AMB LA SEVA
+       RESPOSTA es fa la còpia a Firebase. Així cada app es copia sola les
+       seves dades: l'eina no ha de poder llegir el full de ningú, i el que es
+       guarda és exactament el que diu el servidor.
+     · La còpia només s'escriu si el document no ha canviat des d'abans de
+       demanar-ho al servidor: si mentrestant s'hi ha copiat una nota
+       desada, no se la trepitja amb una resposta més vella. */
+  const REFRESC_MS = 4 * 60 * 60 * 1000;
+  const _refrescant = new Set();
+
+  async function sembra(cami, tab, r, updateTimeAbans) {
+    if (!r || r.ok !== true) return false;
+    const obj = Object.assign({}, r); delete obj.ok;
+    const json = JSON.stringify(obj);
+    if (json.length > 900000) return false;
+    return fbEscriuSiNoHaCanviat(cami, { nom: tab, json: json, qui: _correu() }, updateTimeAbans || null);
+  }
+
+  async function llegeixPersonal(col, tab, clauBrut, demanaServidor, demanaServidorDeFons) {
+    const correu = _correu();
+    if (!correu || !tab || tab.indexOf('/') !== -1) return demanaServidor();
+    const cami = 'privat/' + correu + '/' + col + '/' + tab;
+    let raw;
+    try { raw = await fbDocRaw(cami); }
+    catch (e) { try { console.info('[Firebase] ' + col + ': ' + e.message + ' — al servidor'); } catch (x) {} return demanaServidor(); }
+    const d = raw && raw.dades;
+    if (d && !esBrut(clauBrut, d.passat)) {
+      const r = Object.assign({ ok: true }, JSON.parse(d.json || '{}'));
+      delete r._filesSenars;               // marca de l'eina, no és del servidor
+      const passat = d.passat instanceof Date ? d.passat.getTime() : 0;
+      if (Date.now() - passat > REFRESC_MS && !_refrescant.has(cami)) {
+        _refrescant.add(cami);
+        Promise.resolve().then(demanaServidorDeFons)
+          .then(rs => sembra(cami, tab, rs, raw.updateTime))
+          .catch(() => {}).then(() => _refrescant.delete(cami));
+      }
+      return r;
+    }
+    const r = await demanaServidor();
+    sembra(cami, tab, r, raw ? raw.updateTime : null).catch(() => {});
+    return r;
+  }
+
   /* ---------- Enganxar-se a l'app ---------- */
   function enganxa() {
     if (typeof window.appsScriptGet !== 'function' || window.appsScriptGet.__firebase) return;
@@ -516,13 +542,16 @@
         try { return await grupDeFirebase(String(params.grup)); }
         catch (e) { try { console.info('[Firebase] ' + params.grup + ': ' + e.message + ' — es demana al servidor'); } catch (x) {} }
       }
-      if (notesEncesos() && params && params.action === 'getNotes') {
-        try { return await notesDeFirebase(params.materia, params.trimestre, params.grup); }
-        catch (e) { try { console.info('[Firebase] notes: ' + e.message + ' — es demanen al servidor'); } catch (x) {} }
+      const self = this, args = arguments;
+      const alServidor = () => origGet.apply(self, args);
+      const alServidorDeFons = () => origGet.apply(self, [Object.assign({}, params, { _fons: true })].concat([].slice.call(args, 1)));
+      if (notesEncesos() && params && params.action === 'getNotes' && params.materia && params.trimestre) {
+        const tab = nomPestanyaNotes(params.materia, params.trimestre, params.grup);
+        return llegeixPersonal('notes', tab, 'not:' + tab, alServidor, alServidorDeFons);
       }
       if (registresEncesos() && params && params.action === 'getRegistre') {
-        try { return await registreDeFirebase(params.grup); }
-        catch (e) { try { console.info('[Firebase] registre: ' + e.message + ' — es demana al servidor'); } catch (x) {} }
+        const tab = nomFullRegistre(params.grup);
+        return llegeixPersonal('registres', tab, 'reg:' + tab, alServidor, alServidorDeFons);
       }
       if (obsEncesa() && params && params.action === 'getGrupObs' && params.grup) {
         try { return await obsDeFirebase(String(params.grup)); }
@@ -591,8 +620,8 @@
   }
 
   window.VedrunaFirebase = { encesa, fbToken, fbDoc, fbDocRaw, alumnesComServidor, grupDeFirebase, obsDeFirebase,
-                             obsDesaAFirebase, registreDeFirebase, registreSegueixElServidor, nomFullRegistre,
-                             notesDeFirebase, notesSegueixenElServidor, nomPestanyaNotes, _normNom,
+                             obsDesaAFirebase, registreSegueixElServidor, nomFullRegistre,
+                             notesSegueixenElServidor, nomPestanyaNotes, _normNom, llegeixPersonal,
                              marcaBrut, esBrut, enganxa };
   enganxa();
 
