@@ -1116,6 +1116,7 @@ window.EINES_ANALISI = true;
    i quant han trigat. Per apagar-ho tot: treure aquest bloc.
    ============================================================ */
 window.FIREBASE_ALUMNES = true;
+window.FIREBASE_OBS = true;      // v395: les observacions dels grups, també
 (function () {
   var orig = window.appsScriptGet;
   if (typeof orig !== 'function') return;
@@ -1124,7 +1125,7 @@ window.FIREBASE_ALUMNES = true;
      llista d'alumnes no hagi d'esperar-ho (prova de l'1/12/2026). */
   setTimeout(function () { try { FB && FB.fbToken().catch(function () {}); } catch (e) {} }, 2500);
   window.appsScriptGet = async function (params) {
-    var abans = window.FIREBASE_DARRERA;
+    var abans = window.FIREBASE_DARRERA, abansObs = window.FIREBASE_DARRERA_OBS;
     var t0 = Date.now(), entrar = 0;
     if (params && params.action === 'getGrupAlumnes' && FB) {
       var te = Date.now();
@@ -1139,6 +1140,12 @@ window.FIREBASE_ALUMNES = true;
         if (d && d !== abans) showToast('⚡ ' + params.grup + ': Firebase en ' + seg(entrar + d.ms) +
                                         ' s (entrar ' + seg(entrar) + ' + llegir ' + seg(d.ms) + ')', 'info');
         else if (ms > 80) showToast(params.grup + ': alumnes del servidor en ' + seg(ms) + ' s', 'info');
+      }
+      if (params && params.action === 'getGrupObs' && !params._fons && typeof showToast === 'function') {
+        var o = window.FIREBASE_DARRERA_OBS, ms2 = Date.now() - t0;
+        var seg2 = function (x) { return (x / 1000).toFixed(2).replace('.', ','); };
+        if (o && o !== abansObs) showToast('⚡ ' + params.grup + ': observacions de Firebase en ' + seg2(o.ms) + ' s', 'info');
+        else if (ms2 > 80) showToast(params.grup + ': observacions del servidor en ' + seg2(ms2) + ' s', 'info');
       }
     } catch (e) {}
     return r;

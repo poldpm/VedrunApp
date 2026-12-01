@@ -1,31 +1,35 @@
 /* ============================================================
    LLEGIR DE FIREBASE — firebase.js
    ------------------------------------------------------------
-   Fase 1 de la mudança (1/12/2026): la llista d'alumnes d'un grup
-   es llegeix de Firestore en lloc de passar per l'Apps Script, que
-   triga ~1,1 s només a despertar-se. Tota la resta, com sempre.
+   Fase 1 de la mudança (1/12/2026): la llista d'alumnes d'un grup i
+   les seves observacions es llegeixen de Firestore en lloc de passar
+   per l'Apps Script, que triga ~1,1 s només a despertar-se. Tota la
+   resta, com sempre.
 
-   ⚠ NEIX APAGAT. No fa absolutament res si l'app no té
-   `window.FIREBASE_ALUMNES = true` (al seu js/personal.js). S'encén
-   d'una en una, com el login.
+   ⚠ NEIX APAGAT. No fa absolutament res si l'app no té, al seu
+   js/personal.js, `window.FIREBASE_ALUMNES = true` (alumnes) i/o
+   `window.FIREBASE_OBS = true` (observacions). S'encén d'una en una,
+   com el login.
 
    COM FUNCIONA
    · L'app ja té el carnet de Google de la mestra (login.js). Amb aquell
      mateix carnet s'entra a Firebase: la mestra no fa res de nou.
    · Quan l'app demana `getGrupAlumnes`, es llegeix el document
      `grups/<grup>` i es converteix EXACTAMENT a la forma que torna el
-     servidor (veure `getGrupAlumnes` al Code.gs). Ho vigila
-     eines/comprova-firebase.js, que compara les dues sortides.
+     servidor (veure `getGrupAlumnes` al Code.gs). Amb `getGrupObs`, el
+     document `grups/<grup>/dades/obs`, que ja porta les observacions
+     tal com les tornaria `_getGrupObsWith`. Ho vigila
+     eines/comprova-firebase.js, que compara les sortides.
    · Si alguna cosa falla —no hi ha carnet, no hi ha xarxa, el grup no
      hi és, les regles diuen que no— es demana al servidor de sempre.
      La mestra no se n'adona.
 
    ⚠ EL FULL ENCARA MANA. Fins que l'app no escrigui a Firebase, qui
    omple Firestore és l'eina «Passa a Firebase» (migracio/eina-passa/)
-   a partir del full «Grups». Si l'app ESCRIU alguna cosa dels alumnes
-   (gènere, dades personals, sincronitzacions…), aquell grup es torna a
+   a partir del full «Grups», cada quart d'hora. Si l'app ESCRIU alguna
+   cosa d'un grup (un alumne, una observació…), aquell grup es torna a
    llegir del servidor fins que Firestore porti una còpia feta DESPRÉS.
-   Si no, la mestra canviaria una cosa i en recarregar veuria la vella.
+   Si no, la mestra escriuria una cosa i en recarregar veuria la vella.
 
    ⚠ SEGURETAT. La seguretat no és aquí: són les regles de Firestore
    (migracio/firebase/firestore.rules). El carnet de Firebase es guarda
@@ -37,15 +41,18 @@
   const FS_API = 'https://firestore.googleapis.com/v1';
   const CLAU_BRUT = 'fb_brut';
 
-  // Les accions que ESCRIUEN al full «Grups» la llista d'alumnes
+  // Les accions que ESCRIUEN al full «Grups» la llista d'alumnes…
   const ESCRIUEN_GRUPS = new Set(['saveGrupPersonal', 'saveGrupGenere', 'grupsSincronitza',
     'fitxesAplica', 'fitxesAraSiCal', 'fitxesPosaAlies', 'contactesAplica', 'setupGrups',
     'grupsAfegeixColumnes']);
+  // …i les que hi escriuen observacions
+  const ESCRIUEN_OBS = new Set(['saveGrupObs', 'obsArreglaGrups']);
 
   function cfg() { return window.FIREBASE_CONFIG || null; }
-  function encesa() {
-    return window.FIREBASE_ALUMNES === true && !!cfg() && typeof loginToken === 'function';
-  }
+  function _base() { return !!cfg() && typeof loginToken === 'function'; }
+  function encesa() { return _base() && (window.FIREBASE_ALUMNES === true || window.FIREBASE_OBS === true); }
+  function alumnesEncesos() { return _base() && window.FIREBASE_ALUMNES === true; }
+  function obsEncesa() { return _base() && window.FIREBASE_OBS === true; }
   // Per a les proves: el simulador de Firebase en lloc del de debò
   function bases() {
     const e = window.FIREBASE_EMULADOR;
@@ -164,16 +171,19 @@
   function _brut() {
     try { return JSON.parse(localStorage.getItem(CLAU_BRUT) || '{}') || {}; } catch (e) { return {}; }
   }
-  function marcaBrut(grup) {
+  /* Les claus: «5è A» (la llista d'alumnes) i «obs:5è A» (observacions).
+     «*» i «obs:*» = tots els grups. */
+  function marcaBrut(clau) {
     try {
       const b = _brut();
-      b[grup || '*'] = Date.now();
+      b[clau || '*'] = Date.now();
       localStorage.setItem(CLAU_BRUT, JSON.stringify(b));
     } catch (e) {}
   }
-  function esBrut(grup, passat) {
+  function esBrut(clau, passat) {
     const b = _brut();
-    const quan = Math.max(b[grup] || 0, b['*'] || 0);
+    const tots = /^obs:/.test(clau) ? 'obs:*' : '*';
+    const quan = Math.max(b[clau] || 0, b[tots] || 0);
     const copia = passat instanceof Date ? passat.getTime() : 0;
     return quan > 0 && copia <= quan;
   }
@@ -189,14 +199,28 @@
     return r;
   }
 
+  async function obsDeFirebase(grup) {
+    const t0 = Date.now();
+    const doc = await fbDoc('grups/' + grup + '/dades/obs');
+    if (!doc) throw new Error('les observacions no són a Firebase');
+    if (esBrut('obs:' + grup, doc.passat)) throw new Error('hi ha observacions escrites després de la darrera còpia');
+    const obs = JSON.parse(doc.json || '{}');
+    window.FIREBASE_DARRERA_OBS = { grup: grup, ms: Date.now() - t0, quan: new Date() };
+    return { ok: true, obs: obs };
+  }
+
   /* ---------- Enganxar-se a l'app ---------- */
   function enganxa() {
     if (typeof window.appsScriptGet !== 'function' || window.appsScriptGet.__firebase) return;
     const origGet = window.appsScriptGet;
     const nouGet = async function (params) {
-      if (encesa() && params && params.action === 'getGrupAlumnes' && params.grup) {
+      if (alumnesEncesos() && params && params.action === 'getGrupAlumnes' && params.grup) {
         try { return await grupDeFirebase(String(params.grup)); }
         catch (e) { try { console.info('[Firebase] ' + params.grup + ': ' + e.message + ' — es demana al servidor'); } catch (x) {} }
+      }
+      if (obsEncesa() && params && params.action === 'getGrupObs' && params.grup) {
+        try { return await obsDeFirebase(String(params.grup)); }
+        catch (e) { try { console.info('[Firebase] obs ' + params.grup + ': ' + e.message + ' — es demana al servidor'); } catch (x) {} }
       }
       return origGet.apply(this, arguments);
     };
@@ -207,6 +231,7 @@
       const origPost = window.appsScriptPost;
       const nouPost = async function (body) {
         if (body && ESCRIUEN_GRUPS.has(body.action)) marcaBrut(body.grup || '*');
+        if (body && ESCRIUEN_OBS.has(body.action)) marcaBrut('obs:' + (body.grup || '*'));
         return origPost.apply(this, arguments);
       };
       nouPost.__firebase = true;
@@ -214,6 +239,12 @@
     }
   }
 
-  window.VedrunaFirebase = { encesa, fbToken, fbDoc, alumnesComServidor, grupDeFirebase, marcaBrut, esBrut, enganxa };
+  window.VedrunaFirebase = { encesa, fbToken, fbDoc, alumnesComServidor, grupDeFirebase, obsDeFirebase,
+                             marcaBrut, esBrut, enganxa };
   enganxa();
+
+  /* Entrar a Firebase en segon pla tot just obrir l'app. Provat a l'app
+     d'en Pol l'1/12/2026: entrant en el moment de demanar els alumnes, la
+     primera llista trigava ~1 s; entrant abans, 0,01 s + 0,10 s de llegir. */
+  if (encesa()) setTimeout(() => { fbToken().catch(() => {}); }, 2500);
 })();
