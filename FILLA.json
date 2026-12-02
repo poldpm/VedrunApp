@@ -1,13 +1,13 @@
 {
   "mestra": "Pol",
-  "mareVersio": "v399",
+  "mareVersio": "v400",
   "propis": [
     "manual.html",
     "manifest.webmanifest",
     "manifest.json"
   ],
   "rol": "tutor",
-  "sincronitzat": "2026-12-01",
+  "sincronitzat": "2026-12-02",
   "fitxersMare": [
     ".gitignore",
     "CLAUDE.md",

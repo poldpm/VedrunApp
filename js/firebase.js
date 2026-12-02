@@ -68,7 +68,11 @@
      la MATEIXA regla que el servidor (`_normNom`, copiada aquí). Alumne no
      trobat, fila nova, activitat nova o esborrada, comentaris, categories,
      actitud, la Carpeta (que s'escampa a Mates i Català)…: aquella pestanya
-     torna al servidor fins a la còpia nova.
+     CADUCA (marca al document, per a tots els aparells) i es torna a llegir
+     del servidor, que en fa la còpia nova.
+   · Mig minut després de l'últim desat copiat, la pestanya es torna a
+     demanar al servidor en segon pla i es deixa la seva resposta: el full
+     mana, i qualsevol diferència s'arregla sola.
 
    ⚠ SEGURETAT. La seguretat no és aquí: són les regles de Firestore
    (migracio/firebase/firestore.rules). El carnet de Firebase es guarda
@@ -213,6 +217,7 @@
      (o, sense, només si encara no existeix). Torna false si algú hi ha escrit
      pel mig. `passat` el posa el servidor de Firestore (no el rellotge de
      l'ordinador), i les regles ho exigeixen. */
+  const EXISTEIX = { existeix: true };     // «només si el document ja hi és»
   async function fbEscriuSiNoHaCanviat(cami, camps, updateTime) {
     const token = await fbToken();
     const fields = {};
@@ -221,7 +226,8 @@
       update: { name: _nom(cami), fields: fields },
       updateMask: { fieldPaths: Object.keys(camps) },
       updateTransforms: [{ fieldPath: 'passat', setToServerValue: 'REQUEST_TIME' }],
-      currentDocument: updateTime ? { updateTime: updateTime } : { exists: false },
+      currentDocument: updateTime === EXISTEIX ? { exists: true }
+                     : updateTime ? { updateTime: updateTime } : { exists: false },
     }] };
     const url = bases().fs + '/projects/' + encodeURIComponent(cfg().projectId) + '/databases/(default)/documents:commit';
     const r = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
@@ -306,10 +312,15 @@
   }
   function esBrut(clau, passat) {
     const b = _brut();
-    const tots = /^obs:/.test(clau) ? 'obs:*' : /^reg:/.test(clau) ? 'reg:*' : /^not:/.test(clau) ? 'not:*' : '*';
+    const tots = /^obs:/.test(clau) ? 'obs:*' : '*';
     const quan = Math.max(b[clau] || 0, b[tots] || 0);
     const copia = passat instanceof Date ? passat.getTime() : 0;
-    return quan > 0 && copia <= quan;
+    /* `quan` és l'hora d'AQUEST aparell i `copia` la del servidor de Firebase.
+       Si el rellotge de l'aparell va endarrerit, una còpia feta ABANS del
+       canvi semblaria de després. Per això la còpia ha de ser clarament
+       posterior (2 minuts): com a molt, s'espera una passada més de l'eina. */
+    const marge = (typeof window.FIREBASE_MARGE_MS === 'number') ? window.FIREBASE_MARGE_MS : 120000;
+    return quan > 0 && copia <= quan + marge;
   }
 
   async function grupDeFirebase(grup) {
@@ -419,8 +430,9 @@
       if (!d) throw new Error('aquest registre encara no és a Firebase');
       /* Si ja estava pendent de posar-se al dia (una columna nova…), no s'hi
          copia res: escriure-hi faria creure que torna a estar al dia, i li
-         faltaria allò. Es queda brut fins que l'eina el refaci. */
-      if (esBrut('reg:' + tab, d.dades && d.dades.passat)) throw new Error('el registre està pendent de la còpia nova');
+         faltaria allò. Es queda caducat fins que es torni a llegir del
+         servidor i se'n faci la còpia nova. */
+      if (caducat('reg:' + tab, d.dades)) throw new Error('el registre està pendent de la còpia nova');
       const obj = JSON.parse((d.dades && d.dades.json) || '{}');
       const items = obj.items || [], data = obj.data || {}, rowNoms = obj.rowNoms || [];
       for (const x of bons) {
@@ -451,7 +463,7 @@
     for (let intent = 0; intent < 6; intent++) {
       const d = await fbDocRaw(cami);
       if (!d) throw new Error('aquestes notes encara no són a Firebase');
-      if (esBrut('not:' + tab, d.dades && d.dades.passat)) throw new Error('les notes estan pendents de la còpia nova');
+      if (caducat('not:' + tab, d.dades)) throw new Error('les notes estan pendents de la còpia nova');
       const obj = JSON.parse((d.dades && d.dades.json) || '{}');
       if (obj._filesSenars) throw new Error('pestanya amb noms a files on el servidor els trobaria i jo no');
       const items = obj.items || [], valors = obj.valors || {}, ne = obj.noEntregats || {}, rowNoms = obj.rowNoms || [];
@@ -487,28 +499,117 @@
   const NOTES_ESTRUCTURA = new Set(['addNotaItem', 'deleteNotaItem', 'saveNotaCats', 'saveNotaComentari',
     'updateActitudBatch', 'updateActitud', 'updateNota', 'setNoEntregat']);
 
-  /* ---------- Llegir el full personal (notes, registres) ----------
-     · Si a Firebase hi és i no està brut: d'allà. I si la còpia té més de
-       REFRESC_MS, se'n demana una de nova al servidor en segon pla.
-     · Si no hi és o està brut: al servidor com sempre, i AMB LA SEVA
-       RESPOSTA es fa la còpia a Firebase. Així cada app es copia sola les
-       seves dades: l'eina no ha de poder llegir el full de ningú, i el que es
-       guarda és exactament el que diu el servidor.
-     · La còpia només s'escriu si el document no ha canviat des d'abans de
-       demanar-ho al servidor: si mentrestant s'hi ha copiat una nota
-       desada, no se la trepitja amb una resposta més vella. */
-  const REFRESC_MS = 4 * 60 * 60 * 1000;
-  const _refrescant = new Set();
+  /* ---------- El full personal (notes, registres): quan val la còpia ----------
+     Per a les dades que l'eina copia cada quart d'hora (alumnes,
+     observacions) es comparen hores. Aquí NO: cada app es fa les seves
+     còpies, i la còpia val o no val amb una marca explícita.
 
-  async function sembra(cami, tab, r, updateTimeAbans) {
+     · `caducat: true` AL DOCUMENT de Firestore: el veuen TOTS els aparells
+       de la mestra. Es posa quan passa una cosa que no se sap copiar (una
+       activitat nova, la Carpeta, un alumne que no es troba…).
+     · I una marca en AQUEST aparell (`fb_caducat`), per si el senyal a
+       Firestore encara no ha arribat o no hi ha xarxa: `marques[clau]` és
+       quan s'ha marcat, `sembres[clau]` quan s'ha demanat al servidor la
+       darrera còpia bona. Caducat = marcat després de la darrera sembra.
+       Tot amb el rellotge d'aquest aparell: no es compara amb cap altre.
+
+     Una còpia nova NOMÉS es desa si mentre es demanava al servidor no hi
+     havia cap desat d'aquella pestanya viatjant (`_enVol`, `_darrerPost`):
+     si n'hi havia, la resposta pot ser d'abans del desat i es llença. */
+  const CLAU_CADUCAT = 'fb_caducat';
+  const _enVol = {}, _darrerPost = {};
+  function _estat() {
+    try { const e = JSON.parse(localStorage.getItem(CLAU_CADUCAT) || '{}') || {}; e.m = e.m || {}; e.s = e.s || {}; return e; }
+    catch (x) { return { m: {}, s: {} }; }
+  }
+  function _desaEstat(e) { try { localStorage.setItem(CLAU_CADUCAT, JSON.stringify(e)); } catch (x) {} }
+  function _estrella(clau) { return clau.slice(0, 4) + '*'; }        // «reg:*», «not:*»
+  function _marcaLocal(clau) {
+    const e = _estat();
+    e.m[clau] = Math.max(Date.now(), (e.m[clau] || 0) + 1);
+    _desaEstat(e);
+  }
+  function _caducatLocal(clau) {
+    const e = _estat();
+    return Math.max(e.m[clau] || 0, e.m[_estrella(clau)] || 0) > (e.s[clau] || 0);
+  }
+  function caducat(clau, dades) { return !!(dades && dades.caducat === true) || _caducatLocal(clau); }
+  function _camiDe(clau) {
+    const correu = _correu();
+    if (!correu || clau.slice(4) === '*') return '';
+    return 'privat/' + correu + '/' + (clau.indexOf('not:') === 0 ? 'notes' : 'registres') + '/' + clau.slice(4);
+  }
+  /* Marca una pestanya com a caducada: aquí, i a Firestore per als altres
+     aparells (si el document hi és; si no, no cal). */
+  function caduca(clau) {
+    _marcaLocal(clau);
+    const cami = _camiDe(clau);
+    if (!cami || cami.split('/').length !== 4 || /\/\//.test(cami)) return;
+    fbEscriuSiNoHaCanviat(cami, { caducat: true, qui: _correu() }, EXISTEIX).catch(() => {});
+  }
+  /* Totes les d'una mena («reg:*»): es llisten i es marquen una per una. */
+  async function caducaTots(estrella) {
+    _marcaLocal(estrella);
+    try {
+      const correu = _correu(); if (!correu) return;
+      const col = estrella.indexOf('not:') === 0 ? 'notes' : 'registres';
+      const token = await fbToken();
+      const r = await fetch(_url('privat/' + correu + '/' + col) + '?pageSize=200&mask.fieldPaths=nom',
+                            { headers: { Authorization: 'Bearer ' + token } });
+      if (!r.ok) return;
+      const d = await r.json();
+      (d.documents || []).forEach(doc => {
+        // `name` ve tal com és (sense codificar): l'últim tros és la pestanya
+        fbEscriuSiNoHaCanviat('privat/' + correu + '/' + col + '/' + doc.name.split('/').pop(),
+                              { caducat: true, qui: correu }, EXISTEIX).catch(() => {});
+      });
+    } catch (e) {}
+  }
+  function _viatja(claus, n) {
+    claus.forEach(c => { _enVol[c] = Math.max(0, (_enVol[c] || 0) + n); if (n < 0) _darrerPost[c] = Date.now(); });
+  }
+  function _esPotSembrar(clau, t0) {
+    const st = _estrella(clau);
+    return !(_enVol[clau] > 0) && !(_enVol[st] > 0) &&
+           !((_darrerPost[clau] || 0) >= t0) && !((_darrerPost[st] || 0) >= t0);
+  }
+
+  /* Desa a Firestore el que ha contestat el servidor (demanat a `t0`), si es
+     pot donar per bo. `updateTimeAbans`: el document tal com era abans de
+     demanar-ho; si ha canviat pel mig, no es trepitja. */
+  async function sembra(cami, tab, clau, r, updateTimeAbans, t0) {
     if (!r || r.ok !== true) return false;
+    if (!_esPotSembrar(clau, t0)) return false;
     const obj = Object.assign({}, r); delete obj.ok;
     const json = JSON.stringify(obj);
     if (json.length > 900000) return false;
-    return fbEscriuSiNoHaCanviat(cami, { nom: tab, json: json, qui: _correu() }, updateTimeAbans || null);
+    const ok = await fbEscriuSiNoHaCanviat(cami, { nom: tab, json: json, qui: _correu(), caducat: false }, updateTimeAbans || null);
+    if (ok) { const e = _estat(); e.s[clau] = Math.max(e.s[clau] || 0, t0); _desaEstat(e); }
+    return ok;
   }
 
-  async function llegeixPersonal(col, tab, clauBrut, demanaServidor, demanaServidorDeFons) {
+  /* Llegir una pestanya del full personal.
+     · Si la còpia de Firebase val: d'allà. I si té més de REFRESC_MS, se'n
+       demana una de nova al servidor en segon pla (per si algú ha tocat el
+       full a mà).
+     · Si no hi és o ha caducat: al servidor com sempre, i amb la seva
+       resposta es fa la còpia. Així cada app es copia sola les seves dades:
+       l'eina no ha de poder llegir el full de ningú. */
+  const REFRESC_MS = 4 * 60 * 60 * 1000;
+  const _refrescant = new Set();
+
+  async function _refresca(cami, tab, clau, demanaServidorDeFons) {
+    if (_refrescant.has(cami)) return;
+    _refrescant.add(cami);
+    try {
+      const raw = await fbDocRaw(cami);
+      const t0 = Date.now();
+      const rs = await demanaServidorDeFons();
+      await sembra(cami, tab, clau, rs, raw ? raw.updateTime : null, t0);
+    } catch (e) {} finally { _refrescant.delete(cami); }
+  }
+
+  async function llegeixPersonal(col, tab, clau, demanaServidor, demanaServidorDeFons) {
     const correu = _correu();
     if (!correu || !tab || tab.indexOf('/') !== -1) return demanaServidor();
     const cami = 'privat/' + correu + '/' + col + '/' + tab;
@@ -516,21 +617,36 @@
     try { raw = await fbDocRaw(cami); }
     catch (e) { try { console.info('[Firebase] ' + col + ': ' + e.message + ' — al servidor'); } catch (x) {} return demanaServidor(); }
     const d = raw && raw.dades;
-    if (d && !esBrut(clauBrut, d.passat)) {
+    if (d && !caducat(clau, d)) {
       const r = Object.assign({ ok: true }, JSON.parse(d.json || '{}'));
-      delete r._filesSenars;               // marca de l'eina, no és del servidor
+      delete r._filesSenars;               // marca antiga de l'eina, no és del servidor
       const passat = d.passat instanceof Date ? d.passat.getTime() : 0;
-      if (Date.now() - passat > REFRESC_MS && !_refrescant.has(cami)) {
-        _refrescant.add(cami);
-        Promise.resolve().then(demanaServidorDeFons)
-          .then(rs => sembra(cami, tab, rs, raw.updateTime))
-          .catch(() => {}).then(() => _refrescant.delete(cami));
-      }
+      if (Date.now() - passat > REFRESC_MS) _refresca(cami, tab, clau, demanaServidorDeFons);
       return r;
     }
+    const t0 = Date.now();
     const r = await demanaServidor();
-    sembra(cami, tab, r, raw ? raw.updateTime : null).catch(() => {});
+    sembra(cami, tab, clau, r, raw ? raw.updateTime : null, t0).catch(() => {});
     return r;
+  }
+
+  /* DESPRÉS DE COPIAR UN DESAT, ES COMPROVA. Les notes es col·loquen a
+     Firestore amb la mateixa regla de noms que el servidor, però qui mana és
+     el full: uns segons després de l'últim desat es torna a demanar la
+     pestanya al servidor, en segon pla, i es deixa la seva resposta. Si mai
+     les dues regles no coincidissin, s'arregla sol en mig minut. */
+  const _verifiques = {};
+  function programaVerifica(col, tab, clau, demanaServidorDeFons) {
+    const correu = _correu(); if (!correu) return;
+    const cami = 'privat/' + correu + '/' + col + '/' + tab;
+    const ms = (typeof window.FIREBASE_VERIFICA_MS === 'number') ? window.FIREBASE_VERIFICA_MS : 30000;
+    if (ms < 0) return;
+    clearTimeout(_verifiques[cami]);
+    _verifiques[cami] = setTimeout(() => {
+      delete _verifiques[cami];
+      if (_enVol[clau] > 0) { programaVerifica(col, tab, clau, demanaServidorDeFons); return; }
+      _refresca(cami, tab, clau, demanaServidorDeFons);
+    }, ms);
   }
 
   /* ---------- Enganxar-se a l'app ---------- */
@@ -575,39 +691,49 @@
           const b = Object.assign({}, body); delete b._nomesFull;
           return origPost.apply(this, [b].concat([].slice.call(arguments, 1)));
         }
-        if (body && notesEncesos()) {
-          const marcaNotes = () => {
-            marcaBrut('not:' + nomPestanyaNotes(body.materia, body.trimestre, body.grup));
+        /* El full personal: notes i registres */
+        if (body && (notesEncesos() || registresEncesos())) {
+          const self = this, args = arguments;
+          const fons = p => () => origGet.call(window, Object.assign({ _fons: true }, p));
+          let claus = null, copia = null;
+          if (notesEncesos() && body.materia !== undefined &&
+              (NOTES_ESTRUCTURA.has(body.action) || (body.action === 'desaCaselles' && body.tipus === 'notes'))) {
+            const tab = nomPestanyaNotes(body.materia, body.trimestre, body.grup);
+            claus = ['not:' + tab];
             // La Carpeta s'escampa a Mates i Català del mateix trimestre i grup
-            if (_esCarpeta(body.materia)) MATERIES_AMB_CARPETA.forEach(m => marcaBrut('not:' + nomPestanyaNotes(m, body.trimestre, body.grup)));
-          };
-          if (NOTES_ESTRUCTURA.has(body.action)) marcaNotes();
-          if (body.action === 'desaCaselles' && body.tipus === 'notes') {
-            const r = await origPost.apply(this, arguments);
-            try {
-              if (r && r.ok && !_esCarpeta(body.materia)) await notesSegueixenElServidor(body, r);
-              else marcaNotes();
-            } catch (e) {
-              marcaNotes();
-              try { console.info('[Firebase] notes: ' + e.message + ' — es llegiran del servidor'); } catch (x) {}
+            if (_esCarpeta(body.materia)) MATERIES_AMB_CARPETA.forEach(m => claus.push('not:' + nomPestanyaNotes(m, body.trimestre, body.grup)));
+            if (body.action === 'desaCaselles' && !_esCarpeta(body.materia)) {
+              copia = { fn: notesSegueixenElServidor, col: 'notes', tab: tab,
+                        fons: fons({ action: 'getNotes', materia: body.materia, trimestre: body.trimestre, grup: body.grup }) };
             }
-            return r;
+          } else if (registresEncesos() && body.action === 'desaCaselles' && body.tipus === 'registre') {
+            const tab = nomFullRegistre(body.grup);
+            claus = ['reg:' + tab];
+            copia = { fn: registreSegueixElServidor, col: 'registres', tab: tab, fons: fons({ action: 'getRegistre', grup: body.grup }) };
+          } else if (registresEncesos() && (body.action === 'addRegistreItem' || body.action === 'deleteRegistreItem')) {
+            claus = ['reg:' + nomFullRegistre(body.grup)];
+          } else if (registresEncesos() && (body.action === 'updateRegistreCell' || body.action === 'syncAlumnesARegistre')) {
+            claus = ['reg:*'];
           }
-        }
-        if (body && registresEncesos()) {
-          // Canvis d'estructura del registre: no es copien, es torna a llegir del servidor
-          if (body.action === 'addRegistreItem' || body.action === 'deleteRegistreItem') marcaBrut('reg:' + nomFullRegistre(body.grup));
-          if (body.action === 'updateRegistreCell' || body.action === 'syncAlumnesARegistre') marcaBrut('reg:*');
-          if (body.action === 'desaCaselles' && body.tipus === 'registre') {
-            const r = await origPost.apply(this, arguments);
+          if (claus) {
+            const marcaTot = () => claus.forEach(c => (c.slice(4) === '*' ? caducaTots(c) : caduca(c)));
+            if (!copia) marcaTot();                 // no se sap copiar: caducat ja, abans d'enviar
+            _viatja(claus, +1);
             try {
-              if (r && r.ok) await registreSegueixElServidor(body, r);
-              else marcaBrut('reg:' + nomFullRegistre(body.grup));
-            } catch (e) {
-              marcaBrut('reg:' + nomFullRegistre(body.grup));
-              try { console.info('[Firebase] registre: ' + e.message + ' — es llegirà del servidor'); } catch (x) {}
-            }
-            return r;
+              const r = await origPost.apply(self, args);
+              if (copia) {
+                try {
+                  if (r && r.ok) {
+                    await copia.fn(body, r);
+                    try { programaVerifica(copia.col, copia.tab, claus[0], copia.fons); } catch (e) {}
+                  } else marcaTot();
+                } catch (e) {
+                  marcaTot();
+                  try { console.info('[Firebase] ' + copia.col + ': ' + e.message + ' — es llegirà del servidor'); } catch (x) {}
+                }
+              }
+              return r;
+            } finally { _viatja(claus, -1); }
           }
         }
         if (body && ESCRIUEN_GRUPS.has(body.action)) marcaBrut(body.grup || '*');
@@ -622,6 +748,7 @@
   window.VedrunaFirebase = { encesa, fbToken, fbDoc, fbDocRaw, alumnesComServidor, grupDeFirebase, obsDeFirebase,
                              obsDesaAFirebase, registreSegueixElServidor, nomFullRegistre,
                              notesSegueixenElServidor, nomPestanyaNotes, _normNom, llegeixPersonal,
+                             caduca, caducat,
                              marcaBrut, esBrut, enganxa };
   enganxa();
 
