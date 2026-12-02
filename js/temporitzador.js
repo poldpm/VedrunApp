@@ -321,26 +321,137 @@
     } catch (e) {}
   }
 
-  /* ---- El so del final ----
-     Dues notes curtes, sense cap fitxer. Els navegadors no deixen sonar res
-     fins que algú ha clicat, i aquí sempre ve d'un clic previ. */
-  function _so() {
+  /* ============================================================
+     EL SO DEL FINAL
+     ------------------------------------------------------------
+     ⚠ NO SONAVA (la Imma, 2/12/2026: «el temporitzador no sona quan
+     acaba»).
+
+     El so es feia creant un reproductor nou (`new AudioContext()`) en el
+     moment d'acabar, des del rellotge. Però els navegadors només deixen
+     sonar el que neix d'un CLIC de la mestra: el Safari (iPad, iPhone,
+     Mac) el deixava mut sempre, i tots el deixaven mut si l'app s'havia
+     tornat a obrir amb el compte en marxa i encara no s'havia tocat res.
+     I quan sí que sonava eren dos xiulets de 0,2 s fluixos, que amb una
+     classe fent feina no se senten.
+
+     Ara:
+       · un sol reproductor, que es DESBLOQUEJA amb el primer toc a la
+         pantalla (qualsevol: un botó, el menú, la pantalla completa) i es
+         guarda per a quan acabi el compte;
+       · una alarma de debò: tres tandes de tres xiulets, uns quatre segons,
+         més forta;
+       · si tot i així el navegador no deixa sonar, ho diu (a la pàgina mentre
+         compta, i amb un avís en acabar) en lloc de callar;
+       · «Provar el so», per comprovar el volum abans de la classe.
+     ============================================================ */
+  var _ctx = null;              // el reproductor, un per a tota la sessió
+  var _sonantFins = 0;          // si n'acaben dos alhora, una sola alarma
+  var _avisatSenseSo = false;
+
+  function _audio() {
+    if (_ctx) return _ctx;
     try {
       var C = window.AudioContext || window.webkitAudioContext;
-      if (!C) return;
-      var ctx = new C();
-      [0, 0.22].forEach(function (quan, i) {
-        var o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = 'sine';
-        o.frequency.value = i === 0 ? 880 : 1174;
-        g.gain.setValueAtTime(0.0001, ctx.currentTime + quan);
-        g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + quan + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + quan + 0.18);
-        o.connect(g); g.connect(ctx.destination);
-        o.start(ctx.currentTime + quan); o.stop(ctx.currentTime + quan + 0.2);
-      });
-      setTimeout(function () { try { ctx.close(); } catch (e) {} }, 900);
+      if (!C) return null;
+      _ctx = new C();
+    } catch (e) { _ctx = null; }
+    return _ctx;
+  }
+  function _soViu() { return !!(_ctx && _ctx.state === 'running'); }
+
+  /* Ha de córrer DINS d'un toc de la mestra: és l'únic moment en què el
+     navegador deixa engegar el so. Un so mut d'una mostra és el que acaba de
+     convèncer l'iPad. */
+  function _desbloqueja() {
+    if (!_hiEs()) return;
+    var ctx = _audio();
+    if (!ctx) return;
+    try {
+      if (ctx.state !== 'running' && ctx.resume) {
+        var p = ctx.resume();
+        if (p && p.then) p.then(_pintaAvisSo, function () {});
+      }
+      var b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource();
+      s.buffer = b; s.connect(ctx.destination); s.start(0);
     } catch (e) {}
+    _pintaAvisSo();
+  }
+  ['pointerdown', 'touchend', 'keydown', 'click'].forEach(function (ev) {
+    document.addEventListener(ev, function () { if (!_soViu()) _desbloqueja(); }, { capture: true, passive: true });
+  });
+
+  /* Tres tandes de «pi-pi-piii». Triangular: s'hi sent sense fer mal. */
+  function _alarma(ctx) {
+    var t0 = ctx.currentTime + 0.05;
+    var tanda = [[0, 0.15, 988], [0.23, 0.15, 988], [0.46, 0.32, 1319]];
+    for (var r = 0; r < 3; r++) {
+      tanda.forEach(function (n) {
+        var ini = t0 + r * 1.3 + n[0], dur = n[1];
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'triangle';
+        o.frequency.value = n[2];
+        g.gain.setValueAtTime(0, ini);
+        g.gain.linearRampToValueAtTime(0.6, ini + 0.02);
+        g.gain.setValueAtTime(0.6, ini + dur - 0.04);
+        g.gain.linearRampToValueAtTime(0, ini + dur);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(ini); o.stop(ini + dur + 0.02);
+      });
+    }
+    _sonantFins = Date.now() + 4000;
+  }
+
+  function _avisaSenseSo() {
+    _pintaAvisSo();
+    if (_avisatSenseSo) return;
+    _avisatSenseSo = true;
+    if (typeof showToast === 'function') {
+      showToast('S\'ha acabat el temps, però el navegador no m\'ha deixat sonar. ' +
+                'Toca la pantalla un cop després d\'obrir l\'app i la propera vegada sonarà.', 'info');
+    }
+  }
+
+  /* Torna true si l'alarma ha sonat (o sonarà d'aquí a un moment). */
+  function _so() {
+    if (Date.now() < _sonantFins) return true;            // ja n'està sonant una
+    try { if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 600]); } catch (e) {}
+    var ctx = _audio();
+    if (!ctx) { _avisaSenseSo(); return false; }
+    if (ctx.state === 'running') { try { _alarma(ctx); return true; } catch (e) { _avisaSenseSo(); return false; } }
+    /* Bloquejat: s'intenta, però si no arrenca de seguida es diu. Una alarma
+       que sonés minuts després, quan algú toqués la pantalla, confondria. */
+    var quan = Date.now();
+    try {
+      var p = ctx.resume && ctx.resume();
+      if (p && p.then) p.then(function () {
+        if (ctx.state === 'running' && Date.now() - quan < 1500) { try { _alarma(ctx); } catch (e) {} }
+      }, function () {});
+    } catch (e) {}
+    setTimeout(function () { if (!_soViu()) _avisaSenseSo(); }, 800);
+    return false;
+  }
+
+  /* «Provar el so»: el mateix que sonarà al final. Com que ve d'un clic, de
+     pas el desbloqueja. */
+  function provaSo() {
+    _desbloqueja();
+    var ctx = _audio();
+    if (!ctx) {
+      if (typeof showToast === 'function') showToast('Aquest navegador no pot fer sonar res.', 'error');
+      return;
+    }
+    _sonantFins = 0;
+    var fes = function () { try { _alarma(ctx); } catch (e) {} };
+    if (ctx.state === 'running') { fes(); return; }
+    try { var p = ctx.resume(); if (p && p.then) p.then(fes, function () {}); else fes(); } catch (e) { fes(); }
+  }
+
+  /* L'avís de la pàgina: només si algun compta i el so encara és bloquejat. */
+  function _pintaAvisSo() {
+    var el = byId('tempAvisSo');
+    if (!el) return;
+    el.hidden = !(_algunCompta() && !_soViu());
   }
 
   function _acaba(t) {
@@ -514,6 +625,7 @@
         card.classList.toggle('poc', ms > 0 && ms <= 10000);
       }
     });
+    _pintaAvisSo();
   }
 
   function obre() {
@@ -564,6 +676,7 @@
   window.tempRellotge = function () { rellotgeMostra(!_rellotge); };
   window.tempHoraText = function () { horaTextMostra(!_horaText); };
   window.tempPantallaCompleta = pantallaCompleta;
+  window.tempProvaSo = provaSo;
 
   window.Temporitzador = {
     hiEs: _hiEs,
@@ -577,6 +690,8 @@
     _rellotgeEs: function () { return _rellotge; },
     _horaTextEs: function () { return _horaText; },
     _horaCatala: _horaCatala,
+    _soViu: _soViu,
+    _sonantFins: function () { return _sonantFins; },
     _posaFi: function (id, ms) { var t = _tro(id); if (t) { t.fi = ms; _desa(); _pintaLlista(); _mouElTic(); } },
   };
 })();

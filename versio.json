@@ -1,8 +1,9 @@
 {
-  "versio": "v401",
+  "versio": "v402",
   "data": "2026-12-02",
   "titol": "Novetats d aquesta versió",
   "canvis": [
+    "Temporitzador: ara sona quan s’acaba (abans, a l’iPad i en tornar a obrir l’app, sovint no sonava) i és una alarma de debò, d’uns quatre segons. Amb «Provar el so» en pots comprovar el volum. Si hi surt l’avís groc, toca la pantalla un cop.",
     "L’app s’obre més de pressa: les teves dades hi són gairebé al moment, i uns segons després es confirmen soles amb el full. No has de fer res de diferent."
   ]
 }

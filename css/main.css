@@ -6820,6 +6820,13 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @keyframes temp-batec { 50% { opacity: .35; } }
 
 .temp-peu { margin-top: 20px; }
+/* L'avís de «toca la pantalla perquè pugui sonar» (v402): visible, però no
+   alarmant. Només surt amb un compte en marxa i el so encara bloquejat. */
+.temp-avis-so {
+  margin: 12px 0 0; padding: 10px 12px; border-radius: 8px;
+  background: #FFF4D6; color: #6B4E00; font-size: 14px; font-weight: 600;
+}
+.temp-avis-so[hidden] { display: none; }
 
 /* A pantalla completa omple el projector i els números manen. */
 #page-temporitzador:fullscreen { background: var(--bg-card); padding: 24px; overflow: auto; }
