@@ -1129,3 +1129,9 @@ window.FIREBASE_REGISTRES = true;
    com sempre, i quan el servidor ho confirma es col·loquen a Firebase. Per
    tornar a llegir-les del full: treure aquesta línia. */
 window.FIREBASE_NOTES = true;
+/* v401: la resta del full personal (l'arrencada, el perfil, el planning, les
+   tasques, el calendari, l'horari…) es llegeix de Firebase, amb la còpia que
+   l'app hi desa de cada resposta del servidor. Qualsevol cosa que es desa les
+   torna a llegir del servidor. Per tornar-ho a llegir tot del full: treure
+   aquesta línia. */
+window.FIREBASE_PERSONAL = true;

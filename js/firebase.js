@@ -93,12 +93,14 @@
 
   function cfg() { return window.FIREBASE_CONFIG || null; }
   function _base() { return !!cfg() && typeof loginToken === 'function'; }
-  function encesa() { return _base() && (window.FIREBASE_ALUMNES === true || window.FIREBASE_OBS === true); }
+  function encesa() { return _base() && (window.FIREBASE_ALUMNES === true || window.FIREBASE_OBS === true ||
+                                          window.FIREBASE_PERSONAL === true); }
   function alumnesEncesos() { return _base() && window.FIREBASE_ALUMNES === true; }
   function obsEncesa() { return _base() && window.FIREBASE_OBS === true; }
   function obsEscriuEncesa() { return obsEncesa() && window.FIREBASE_OBS_ESCRIU === true; }
   function registresEncesos() { return _base() && window.FIREBASE_REGISTRES === true; }
   function notesEncesos() { return _base() && window.FIREBASE_NOTES === true; }
+  function personalEnces() { return _base() && window.FIREBASE_PERSONAL === true; }
 
   /* EXACTAMENT el que fa el Code.gs: MATERIA_NOM, _materiaNomBase,
      _notesTabName, _normNom, MATERIES_AMB_CARPETA, _esCarpeta_. */
@@ -534,10 +536,12 @@
     return Math.max(e.m[clau] || 0, e.m[_estrella(clau)] || 0) > (e.s[clau] || 0);
   }
   function caducat(clau, dades) { return !!(dades && dades.caducat === true) || _caducatLocal(clau); }
+  // «not:» → notes, «reg:» → registres, «res:» → respostes (el paquet A)
+  function _colDe(clau) { return clau.indexOf('not:') === 0 ? 'notes' : clau.indexOf('res:') === 0 ? 'respostes' : 'registres'; }
   function _camiDe(clau) {
     const correu = _correu();
     if (!correu || clau.slice(4) === '*') return '';
-    return 'privat/' + correu + '/' + (clau.indexOf('not:') === 0 ? 'notes' : 'registres') + '/' + clau.slice(4);
+    return 'privat/' + correu + '/' + _colDe(clau) + '/' + clau.slice(4);
   }
   /* Marca una pestanya com a caducada: aquí, i a Firestore per als altres
      aparells (si el document hi és; si no, no cal). */
@@ -552,17 +556,25 @@
     _marcaLocal(estrella);
     try {
       const correu = _correu(); if (!correu) return;
-      const col = estrella.indexOf('not:') === 0 ? 'notes' : 'registres';
+      const col = _colDe(estrella);
       const token = await fbToken();
-      const r = await fetch(_url('privat/' + correu + '/' + col) + '?pageSize=200&mask.fieldPaths=nom',
-                            { headers: { Authorization: 'Bearer ' + token } });
-      if (!r.ok) return;
-      const d = await r.json();
-      (d.documents || []).forEach(doc => {
-        // `name` ve tal com és (sense codificar): l'últim tros és la pestanya
-        fbEscriuSiNoHaCanviat('privat/' + correu + '/' + col + '/' + doc.name.split('/').pop(),
-                              { caducat: true, qui: correu }, EXISTEIX).catch(() => {});
-      });
+      let pagina = '';
+      for (let volta = 0; volta < 10; volta++) {
+        const r = await fetch(_url('privat/' + correu + '/' + col) + '?pageSize=300&mask.fieldPaths=nom&mask.fieldPaths=caducat' +
+                              (pagina ? '&pageToken=' + encodeURIComponent(pagina) : ''),
+                              { headers: { Authorization: 'Bearer ' + token } });
+        if (!r.ok) return;
+        const d = await r.json();
+        await Promise.all((d.documents || []).map(doc => {
+          // Ja ho està: no cal tornar-hi a escriure (les còpies velles s'hi queden per sempre)
+          if (doc.fields && doc.fields.caducat && doc.fields.caducat.booleanValue === true) return null;
+          // `name` ve tal com és (sense codificar): l'últim tros és la pestanya
+          return fbEscriuSiNoHaCanviat('privat/' + correu + '/' + col + '/' + doc.name.split('/').pop(),
+                                       { caducat: true, qui: correu }, EXISTEIX).catch(() => {});
+        }));
+        pagina = d.nextPageToken || '';
+        if (!pagina) break;
+      }
     } catch (e) {}
   }
   function _viatja(claus, n) {
@@ -649,6 +661,132 @@
     }, ms);
   }
 
+  /* ---------- PAQUET A: la resta del full personal (v401) ----------
+     Tot el que la mestra es desa al SEU full (perfil, planning, tasques,
+     calendari, assoliments, actitud, rúbriques, seients, post-its, horari,
+     llibreta, comentaris, entrevistes, ajustos, fitxes…) i, sobretot,
+     l'ARRENCADA (`bootstrap`), que ho porta tot d'una vegada i és el que fa
+     esperar la mestra cada cop que obre l'app.
+
+     ⚠ NEIX APAGAT: `window.FIREBASE_PERSONAL = true` al js/personal.js.
+
+     COM: exactament com les notes, però sense copiar res a mà. Quan l'app
+     llegeix una d'aquestes coses del servidor, la resposta es desa tal qual a
+     `privat/<correu>/respostes/<acció~paràmetres>`, i el cop següent es
+     contesta d'allà. Firebase NO sap com és cap d'aquestes dades: no n'hi ha
+     cap regla copiada del servidor que es pugui desquadrar.
+
+     QUAN DEIXA DE VALER: la mestra desa QUALSEVOL COSA (des de qualsevol
+     aparell) → totes les respostes queden caducades (marca `caducat` a cada
+     document, que veuen tots els aparells, i una marca en aquest), abans
+     d'enviar-ho i un altre cop quan el servidor ha contestat: si un altre
+     aparell n'havia desat una còpia pel mig, d'abans del desat, també cau.
+     Després es tornen a llegir del servidor i se'n fa la còpia nova. O sigui:
+     Firebase mai no s'avança al full, només l'accelera.
+
+     L'ARRENCADA, a més:
+     · Només la PRIMERA de cada vegada que s'obre l'app surt de Firebase. Uns
+       segons després, l'app la torna a demanar al servidor en segon pla (el
+       seu refresc de sempre), que la confirma i en desa la còpia nova. Les
+       reserves de reunions de les famílies, o el que algú hagi tocat a mà al
+       full, arriben així.
+     · Els alumnes i les observacions del grup de tutoria no són del full
+       personal: es posen els de Firebase (grups/…), que l'eina i les altres
+       mestres mantenen al dia. Si no es poden posar, tota l'arrencada va al
+       servidor. */
+  const RESPOSTES = new Set(['bootstrap', 'loadAppData', 'loadPlanning', 'loadTasques', 'loadCalendari',
+    'loadCalendariCats', 'loadAssimObjectius', 'loadAssimValors', 'loadActitud', 'loadActitudAspectes',
+    'loadComentEstil', 'loadRubrica', 'loadSeients', 'loadPostits', 'loadHorari', 'loadLlibreta',
+    'loadComentaris', 'loadEntrevistes', 'loadProfile', 'loadAjustosPropis', 'getPersonal', 'getAllPersonal',
+    'getAlumnes']);
+  /* Les úniques que NO escriuen res al full de la mestra (veure
+     `_POST_NOMES_LLEGEIX` a js/app.js). Totes les altres caduquen les
+     respostes: val més llegir del servidor un cop de més que no pas un de menys. */
+  const NO_TOCA_RESPOSTES = new Set(['gemini', 'claude', 'fitxesDubtes', 'reunionsPreview']);
+
+  /* De quina app és (el servidor al qual parla): una mestra amb dues apps té
+     dos fulls personals, i les respostes de l'un no són les de l'altre. */
+  function _app() {
+    try {
+      const u = (typeof config !== 'undefined' && config && config.scriptUrl) || '';
+      const m = String(u).match(/\/s\/([^/]+)\//);
+      return m ? m[1].slice(-12) : '';
+    } catch (e) { return ''; }
+  }
+  function idResposta(params) {
+    const p = {};
+    Object.keys(params || {}).filter(k => k !== 'action' && k.charAt(0) !== '_').sort()
+      .forEach(k => { p[k] = params[k]; });
+    const app = _app();
+    if (app) p['@'] = app;
+    return String(params.action) + (Object.keys(p).length ? '~' + encodeURIComponent(JSON.stringify(p)) : '');
+  }
+
+  /* Caducar-les totes a Firestore. Si ja s'hi està, es torna a fer quan
+     acabi (una tirallonga de desats no fa una tirallonga de voltes). */
+  let _cadEnMarxa = null, _cadAltra = false;
+  function caducaRespostes() {
+    _marcaLocal('res:*');
+    if (_cadEnMarxa) { _cadAltra = true; return _cadEnMarxa; }
+    _cadEnMarxa = caducaTots('res:*').finally(() => {
+      _cadEnMarxa = null;
+      if (_cadAltra) { _cadAltra = false; caducaRespostes(); }
+    });
+    return _cadEnMarxa;
+  }
+
+  // Els alumnes i les observacions del grup de tutoria, els de Firebase
+  async function _grupDeTutoriaAlDia(r) {
+    if (!r.tutorGrup) return;
+    if (!r.grupAlumnesOk) throw new Error('la còpia no porta el grup de tutoria');
+    if (!alumnesEncesos() || !obsEncesa()) throw new Error('sense els alumnes i les observacions a Firebase');
+    const [ga, go] = await Promise.all([grupDeFirebase(String(r.tutorGrup)), obsDeFirebase(String(r.tutorGrup))]);
+    r.grupAlumnes = ga.alumnes || [];
+    r.grupObs = go.obs || {};
+  }
+
+  let _primeraArrencada = true;
+  async function arrencada(params, alServidor) {
+    const primera = _primeraArrencada;
+    _primeraArrencada = false;
+    const correu = _correu();
+    const tab = idResposta(params), clau = 'res:' + tab;
+    if (!correu) return alServidor();
+    const cami = 'privat/' + correu + '/respostes/' + tab;
+    let raw = null;
+    try {
+      /* Si Firebase no contesta de seguida, l'arrencada no l'espera: al servidor */
+      const max = (typeof window.FIREBASE_ESPERA_MS === 'number') ? window.FIREBASE_ESPERA_MS : 3000;
+      let rellotge;
+      try {
+        raw = await Promise.race([fbDocRaw(cami),
+          new Promise((_, no) => { rellotge = setTimeout(() => no(new Error('Firebase triga massa')), max); })]);
+      } finally { clearTimeout(rellotge); }
+    }
+    catch (e) { try { console.info('[Firebase] arrencada: ' + e.message + ' — al servidor'); } catch (x) {} return alServidor(); }
+    const d = raw && raw.dades;
+    if (primera && d && !caducat(clau, d)) {
+      try {
+        const t0 = Date.now();
+        const r = Object.assign({ ok: true }, JSON.parse(d.json || '{}'));
+        await _grupDeTutoriaAlDia(r);
+        window.FIREBASE_DARRERA_ARRENCADA = { ms: Date.now() - t0, mida: (d.json || '').length, quan: new Date() };
+        // Que el servidor ho confirmi, en segon pla, d'aquí a uns segons
+        const ms = (typeof window.FIREBASE_CONFIRMA_MS === 'number') ? window.FIREBASE_CONFIRMA_MS : 4000;
+        if (ms >= 0) setTimeout(() => {
+          try { if (typeof window._backgroundRefresh === 'function') window._backgroundRefresh(); } catch (e) {}
+        }, ms);
+        return r;
+      } catch (e) { try { console.info('[Firebase] arrencada: ' + e.message + ' — al servidor'); } catch (x) {} }
+    }
+    const t0 = Date.now();
+    const r = await alServidor();
+    sembra(cami, tab, clau, r, raw ? raw.updateTime : null, t0)
+      .then(ok => { if (!ok && r && r.ok) { try { console.info('[Firebase] arrencada: no se n\'ha desat la còpia (' + JSON.stringify(r).length + ' caràcters)'); } catch (x) {} } })
+      .catch(() => {});
+    return r;
+  }
+
   /* ---------- Enganxar-se a l'app ---------- */
   function enganxa() {
     if (typeof window.appsScriptGet !== 'function' || window.appsScriptGet.__firebase) return;
@@ -661,6 +799,11 @@
       const self = this, args = arguments;
       const alServidor = () => origGet.apply(self, args);
       const alServidorDeFons = () => origGet.apply(self, [Object.assign({}, params, { _fons: true })].concat([].slice.call(args, 1)));
+      if (personalEnces() && params && RESPOSTES.has(params.action)) {
+        if (params.action === 'bootstrap') return arrencada(params, alServidor);
+        const tab = idResposta(params);
+        return llegeixPersonal('respostes', tab, 'res:' + tab, alServidor, alServidorDeFons);
+      }
       if (notesEncesos() && params && params.action === 'getNotes' && params.materia && params.trimestre) {
         const tab = nomPestanyaNotes(params.materia, params.trimestre, params.grup);
         return llegeixPersonal('notes', tab, 'not:' + tab, alServidor, alServidorDeFons);
@@ -680,7 +823,7 @@
 
     if (typeof window.appsScriptPost === 'function' && !window.appsScriptPost.__firebase) {
       const origPost = window.appsScriptPost;
-      const nouPost = async function (body) {
+      const postBase = async function (body) {
         if (obsEscriuEncesa() && body && body.action === 'saveGrupObs' && !body._nomesFull) {
           try { return await _ambComptadorsObs(() => obsDesaAFirebase(body)); }
           catch (e) { try { console.info('[Firebase] desar observació: ' + e.message + ' — pel servidor'); } catch (x) {} }
@@ -740,6 +883,16 @@
         if (body && ESCRIUEN_OBS.has(body.action)) marcaBrut('obs:' + (body.grup || '*'));
         return origPost.apply(this, arguments);
       };
+      /* Paquet A: tot el que s'escriu caduca les respostes desades, abans
+         d'enviar-ho i quan el servidor ha contestat (veure més amunt). */
+      const nouPost = async function (body) {
+        const toca = personalEnces() && body && body.action && !NO_TOCA_RESPOSTES.has(body.action);
+        if (!toca) return postBase.apply(this, arguments);
+        caducaRespostes();
+        _viatja(['res:*'], +1);
+        try { return await postBase.apply(this, arguments); }
+        finally { _viatja(['res:*'], -1); caducaRespostes(); }
+      };
       nouPost.__firebase = true;
       window.appsScriptPost = nouPost;
     }
@@ -748,7 +901,7 @@
   window.VedrunaFirebase = { encesa, fbToken, fbDoc, fbDocRaw, alumnesComServidor, grupDeFirebase, obsDeFirebase,
                              obsDesaAFirebase, registreSegueixElServidor, nomFullRegistre,
                              notesSegueixenElServidor, nomPestanyaNotes, _normNom, llegeixPersonal,
-                             caduca, caducat,
+                             caduca, caducat, idResposta, caducaRespostes,
                              marcaBrut, esBrut, enganxa };
   enganxa();
 

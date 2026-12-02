@@ -1,8 +1,8 @@
 {
-  "versio": "v400",
+  "versio": "v401",
   "data": "2026-12-02",
   "titol": "Novetats d aquesta versió",
   "canvis": [
-    "Preparació per fer l’app més ràpida: encara no canvia res del que veus ni de com treballes."
+    "L’app s’obre més de pressa: les teves dades hi són gairebé al moment, i uns segons després es confirmen soles amb el full. No has de fer res de diferent."
   ]
 }
