@@ -146,6 +146,21 @@ const MILLORES = [
     /* Com se sap si ja la té: l'interruptor del seu `js/personal.js`. */
     interruptor: 'EINES_ANALISI',
   },
+  {
+    id: 'preparar-entrevistes',
+    titol: 'Preparar l\u2019entrevista',
+    ras: 'Prepara cada entrevista amb la família, apunta el que es parla i en surt el text per entrar-la a ClickEdu.',
+    mes: [
+      'Abans: escrius què li vols dir, amb les notes, els assoliments, les observacions i els acords de l\u2019última entrevista a la vista (un clic i passen al guió).',
+      'Durant: marques el que ja has dit i apuntes el que explica la família i el que acordeu.',
+      'Després: el text per a ClickEdu ja muntat; el copies, l\u2019enganxes i la marques com a entrada.',
+      'A Eines \u2192 Entrevistes, tota la classe: les que tens per entrar a ClickEdu, les programades i qui no en té cap.',
+    ],
+    data: '2026-12-03',
+    rols: ['tutor'],
+    /* Com se sap si ja la té: l'interruptor del seu `js/personal.js`. */
+    interruptor: 'EINES_ENTREVISTES',
+  },
 ];
 
 /* A qui s'ofereix cada millora. Sense `rols`, a tothom.

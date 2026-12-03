@@ -330,6 +330,12 @@ function showPage(pageId, _fromPop) {
       !(typeof Analisi !== 'undefined' && Analisi.hiEs && Analisi.hiEs())) {
     pageId = 'home';
   }
+  /* Entrevistes (preparar-les i el resum per a ClickEdu): una altra eina que
+     només té qui l'ha demanada. */
+  if (pageId === 'entrevistes' &&
+      !(typeof PreparaEntrevistes !== 'undefined' && PreparaEntrevistes.hiEs && PreparaEntrevistes.hiEs())) {
+    pageId = 'home';
+  }
   /* La meva llibreta: una altra eina que només té qui l'ha demanada. */
   if (pageId === 'llibreta' &&
       !(typeof Llibreta !== 'undefined' && Llibreta.hiEs && Llibreta.hiEs())) {
@@ -394,6 +400,7 @@ function showPage(pageId, _fromPop) {
   if (pageId === 'aules')        { if (typeof Aules !== 'undefined') Aules.obrePagina(); }
   if (pageId === 'llibreta')     { if (typeof Llibreta !== 'undefined') Llibreta.obrePagina(); }
   if (pageId === 'analisi')      { if (typeof Analisi !== 'undefined') Analisi.obrePagina(); }
+  if (pageId === 'entrevistes')  { if (typeof PreparaEntrevistes !== 'undefined') PreparaEntrevistes.obrePagina(); }
   if (pageId === 'temporitzador') { if (typeof Temporitzador !== 'undefined') Temporitzador.obre(); }
   if (pageId === 'grups')        initGrups();
   if (pageId === 'seients')      initSeients();
@@ -572,6 +579,7 @@ const EINES_DESC = {
   temporitzador: 'Un compte enrere gran, per projectar: «cinc minuts i recollim».',
   llibreta:   'El que no vols oblidar, apuntat per dies. Es busca, i d\'una línia en surt una tasca o un event.',
   analisi:    'Com va la classe, en gràfics: qui aprova, qui no, què costa més i qui cal mirar.',
+  entrevistes: 'Prepara cada entrevista, apunta el que es parla i en surt el text per a ClickEdu.',
 };
 
 function renderEines() {
@@ -3652,6 +3660,97 @@ async function loadFitxaNotes(studentId, container) {
     }
   }
 
+  const { MATS_SHOW, LBL, resultat } = _fitxaNotesDades(studentId, resum, mats, tutorGrup);
+
+  // NE per trimestre actual
+  const trimActual = getTrimestreProposat();
+  const trimLabel  = getTrimLabel(trimActual);
+
+  // NE del trimestre actual per assignatura
+  const neTrimActual = {}; // { materia: count }
+  MATS_SHOW.forEach(m => {
+    neTrimActual[m] = resultat[m][trimActual]?.ne || 0;
+  });
+  const totalNETrim = Object.values(neTrimActual).reduce((a,b) => a+b, 0);
+
+  const Q = n => {
+    if (n === null) return '<span class="nota-badge pendent">—</span>';
+    const isSus = n < 5;
+    const qual  = n >= 9 ? 'AE' : n >= 7 ? 'AN' : n >= 5 ? 'AS' : 'NA';
+    const bg    = isSus ? '#FFCDD2' : '#BBDEFB';
+    const fc    = isSus ? '#991B1B' : '#1E40AF';
+    return `<span class="nota-badge" style="background:${bg};color:${fc};font-weight:700">${n} <small style="font-weight:500">${qual}</small></span>`;
+  };
+
+  /* L'`id` només a la fitxa (hi ha proves que el busquen). La mateixa taula
+     surt també a «Preparar l'entrevista», i allà un segon `#fitxaNotesAltres`
+     faria que la resposta de les altres mestres es pintés al lloc que no toca.
+     Per això el bloc es busca DINS del seu contenidor, per la classe. */
+  const _idAltres = (container && container.id === 'fitxaNotes') ? ' id="fitxaNotesAltres"' : '';
+  container.innerHTML = `
+    ${totalNETrim > 0 ? `
+    <div class="fitxa-ne-banner">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <div>
+        <strong>${totalNETrim} activitat${totalNETrim!==1?'s':''} no entregada${totalNETrim!==1?'s':''}</strong> al ${trimLabel}
+        <div class="fitxa-ne-detail">${MATS_SHOW.filter(m=>neTrimActual[m]>0).map(m=>`${LBL[m]}: ${neTrimActual[m]}`).join(' · ')}</div>
+      </div>
+    </div>` : ''}
+    <table class="fitxa-notes-table">
+      <thead><tr><th>Assignatura</th><th>1r Trim</th><th>2n Trim</th><th>3r Trim</th></tr></thead>
+      <tbody>
+        ${MATS_SHOW.map(k => `
+          <tr>
+            <td>${LBL[k]}</td>
+            ${TRIMS.map(t => `<td>${Q(resultat[k][t]?.arrod ?? null)}</td>`).join('')}
+          </tr>`).join('')}
+      </tbody>
+    </table>
+    <div class="fitxa-notes-altres"${_idAltres} data-alumne="${studentId}"></div>`;
+
+  /* Les assignatures que li fan ALTRES mestres. Cada mestra decideix si
+     comparteix les seves notes; si no, aquí hi surt "Notes no compartides".
+     Va a part i en segon pla, perquè les seves notes no s'endarrereixin
+     esperant el full compartit.
+
+     ⚠ QUI HO POT VEURE: el tutor del grup i la DIRECCIÓ.
+
+     Era només del tutor, i la directora, obrint la fitxa d'un nen de 5è A,
+     només hi veia les assignatures que ella fa (en Pol, 23/10/2026: «fes que
+     direcció també ho vegi»). Una especialista NO: les fitxes, per a ella,
+     són de només lectura i d'un grup que no és seu.
+
+     El grup no pot ser el de tutoria, perquè a direcció no n'hi ha cap: és el
+     grup del NEN que té obert. Ho resol `_obsGrupDeLAlumne`, que ja és qui ho
+     decideix per a les observacions —un sol lloc, i no dos que puguin acabar
+     dient grups diferents. */
+  const _dirHoVeu = (typeof esDireccio === 'function') && esDireccio();
+  const _grupFitxa = tutorGrup ||
+    (_dirHoVeu && typeof _obsGrupDeLAlumne === 'function' ? _obsGrupDeLAlumne(studentId, null) : null);
+  if (_grupFitxa && typeof carregaNotesCompartides === 'function') {
+    const _rowId = (personal[studentId] && personal[studentId].rowId) || null;
+    if (_rowId) {
+      return carregaNotesCompartides(_grupFitxa).then(assigs => {
+        const cont = container.querySelector('.fitxa-notes-altres');
+        if (!cont) return;   // ha canviat de pantalla mentrestant
+        // ⚠ CARRERA: passant fitxes de pressa, la resposta d'un alumne pot
+        // arribar quan ja se n'està mirant un altre. Sense aquesta
+        // comprovació li pintaríem les notes del primer: notes d'un altre
+        // nen a la seva fitxa. El contenidor porta de qui és.
+        if (String(cont.getAttribute('data-alumne')) !== String(studentId)) return;
+        try { cont.innerHTML = pintaNotesAltresMestres(assigs, _rowId, MATS_SHOW); }
+        catch (e) { /* que no peti la fitxa per això */ }
+      }).catch(() => {});
+    }
+  }
+}
+
+/* De quines assignatures té nota aquest alumne i quines són, a partir del
+   resum de tota la classe (`getNotesResum`). Ho fan servir la fitxa i
+   «Preparar l'entrevista»: si cadascuna ho calculés a la seva manera, una
+   diria una nota i l'altra una altra. */
+function _fitxaNotesDades(studentId, resum, mats, tutorGrup) {
+  const TRIMS = [1, 2, 3];
   // Assignatures a mostrar = les del perfil al grup de tutoria (etiqueta real),
   // més qualsevol pestanya de notes que no hi sigui (p. ex. Carpeta Viatgera).
   // La clau normalitzada coincideix amb la del backend, així es casen les dades.
@@ -3709,82 +3808,7 @@ async function loadFitxaNotes(studentId, container) {
     });
   });
 
-  // NE per trimestre actual
-  const trimActual = getTrimestreProposat();
-  const trimLabel  = getTrimLabel(trimActual);
-
-  // NE del trimestre actual per assignatura
-  const neTrimActual = {}; // { materia: count }
-  MATS_SHOW.forEach(m => {
-    neTrimActual[m] = resultat[m][trimActual]?.ne || 0;
-  });
-  const totalNETrim = Object.values(neTrimActual).reduce((a,b) => a+b, 0);
-
-  const Q = n => {
-    if (n === null) return '<span class="nota-badge pendent">—</span>';
-    const isSus = n < 5;
-    const qual  = n >= 9 ? 'AE' : n >= 7 ? 'AN' : n >= 5 ? 'AS' : 'NA';
-    const bg    = isSus ? '#FFCDD2' : '#BBDEFB';
-    const fc    = isSus ? '#991B1B' : '#1E40AF';
-    return `<span class="nota-badge" style="background:${bg};color:${fc};font-weight:700">${n} <small style="font-weight:500">${qual}</small></span>`;
-  };
-
-  container.innerHTML = `
-    ${totalNETrim > 0 ? `
-    <div class="fitxa-ne-banner">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-      <div>
-        <strong>${totalNETrim} activitat${totalNETrim!==1?'s':''} no entregada${totalNETrim!==1?'s':''}</strong> al ${trimLabel}
-        <div class="fitxa-ne-detail">${MATS_SHOW.filter(m=>neTrimActual[m]>0).map(m=>`${LBL[m]}: ${neTrimActual[m]}`).join(' · ')}</div>
-      </div>
-    </div>` : ''}
-    <table class="fitxa-notes-table">
-      <thead><tr><th>Assignatura</th><th>1r Trim</th><th>2n Trim</th><th>3r Trim</th></tr></thead>
-      <tbody>
-        ${MATS_SHOW.map(k => `
-          <tr>
-            <td>${LBL[k]}</td>
-            ${TRIMS.map(t => `<td>${Q(resultat[k][t]?.arrod ?? null)}</td>`).join('')}
-          </tr>`).join('')}
-      </tbody>
-    </table>
-    <div id="fitxaNotesAltres" data-alumne="${studentId}"></div>`;
-
-  /* Les assignatures que li fan ALTRES mestres. Cada mestra decideix si
-     comparteix les seves notes; si no, aquí hi surt "Notes no compartides".
-     Va a part i en segon pla, perquè les seves notes no s'endarrereixin
-     esperant el full compartit.
-
-     ⚠ QUI HO POT VEURE: el tutor del grup i la DIRECCIÓ.
-
-     Era només del tutor, i la directora, obrint la fitxa d'un nen de 5è A,
-     només hi veia les assignatures que ella fa (en Pol, 23/10/2026: «fes que
-     direcció també ho vegi»). Una especialista NO: les fitxes, per a ella,
-     són de només lectura i d'un grup que no és seu.
-
-     El grup no pot ser el de tutoria, perquè a direcció no n'hi ha cap: és el
-     grup del NEN que té obert. Ho resol `_obsGrupDeLAlumne`, que ja és qui ho
-     decideix per a les observacions —un sol lloc, i no dos que puguin acabar
-     dient grups diferents. */
-  const _dirHoVeu = (typeof esDireccio === 'function') && esDireccio();
-  const _grupFitxa = tutorGrup ||
-    (_dirHoVeu && typeof _obsGrupDeLAlumne === 'function' ? _obsGrupDeLAlumne(studentId, null) : null);
-  if (_grupFitxa && typeof carregaNotesCompartides === 'function') {
-    const _rowId = (personal[studentId] && personal[studentId].rowId) || null;
-    if (_rowId) {
-      carregaNotesCompartides(_grupFitxa).then(assigs => {
-        const cont = document.getElementById('fitxaNotesAltres');
-        if (!cont) return;   // ha canviat de pantalla mentrestant
-        // ⚠ CARRERA: passant fitxes de pressa, la resposta d'un alumne pot
-        // arribar quan ja se n'està mirant un altre. Sense aquesta
-        // comprovació li pintaríem les notes del primer: notes d'un altre
-        // nen a la seva fitxa. El contenidor porta de qui és.
-        if (String(cont.getAttribute('data-alumne')) !== String(studentId)) return;
-        try { cont.innerHTML = pintaNotesAltresMestres(assigs, _rowId, MATS_SHOW); }
-        catch (e) { /* que no peti la fitxa per això */ }
-      }).catch(() => {});
-    }
-  }
+  return { MATS_SHOW, LBL, resultat, neTotal };
 }
 
 function loadFitxaAssoliments(studentId, container) {
@@ -6223,6 +6247,7 @@ document.addEventListener('DOMContentLoaded', () => {
   try { if (typeof Llibreta !== 'undefined') Llibreta.aplicaInterficie(); } catch (e) {}
   try { if (typeof Temporitzador !== 'undefined') Temporitzador.aplicaInterficie(); } catch (e) {}
   try { if (typeof Analisi !== 'undefined') Analisi.aplicaInterficie(); } catch (e) {}
+  try { if (typeof PreparaEntrevistes !== 'undefined') PreparaEntrevistes.aplicaInterficie(); } catch (e) {}
   updateHomeCounters(); // inicialitza data sidebar
   // Mostra el nom del perfil al menú des del cache local (immediat)
   try {

@@ -66,23 +66,33 @@ function pintaEntrevistes(studentId) {
     return;
   }
   const l = _entrDe(studentId);
+  /* Amb l'eina «Preparar l'entrevista» (js/preparaentrevistes.js) cada
+     entrevista diu el motiu i si ja és a ClickEdu, i el botó l'obre allà. */
+  const eina = _entrEinaNova();
   cont.innerHTML =
     (l.length
       ? '<ul class="entr-llista">' + l.map(e => `
           <li class="entr-item">
             <div class="entr-item-cap">
-              <span class="entr-data">${escapeHtml(_entrDataText(e.data, e.hora))}</span>
+              <span class="entr-data">${escapeHtml(_entrDataText(e.data, e.hora))}${
+                eina && e.motiu ? ` <span class="entr-motiu">· ${escapeHtml(e.motiu)}</span>` : ''}${
+                eina ? ' ' + PreparaEntrevistes.xipEstat(e) : ''}</span>
               <span class="entr-accions">
-                <button class="entr-mini" onclick="obreEntrevista(${studentId},'${_idJs(e.id)}')" title="Editar">Editar</button>
-                <button class="entr-mini entr-mini-x" onclick="esborraEntrevista(${studentId},'${_idJs(e.id)}')" title="Esborrar">×</button>
+                <button class="entr-mini" onclick="obreEntrevista('${_idJs(studentId)}','${_idJs(e.id)}')" title="${eina ? 'Obrir' : 'Editar'}">${eina ? 'Obrir' : 'Editar'}</button>
+                <button class="entr-mini entr-mini-x" onclick="esborraEntrevista('${_idJs(studentId)}','${_idJs(e.id)}')" title="Esborrar">×</button>
               </span>
             </div>
             ${e.nota ? `<div class="entr-nota">${escapeHtml(e.nota)}</div>` : ''}
           </li>`).join('') + '</ul>'
       : '<p class="fitxa-empty-field">Encara no hi ha cap entrevista amb aquesta família.</p>') +
-    `<button class="btn btn-secondary btn-sm entr-afegir" onclick="obreEntrevista(${studentId})">
-       + Apuntar una entrevista
+    `<button class="btn btn-secondary btn-sm entr-afegir" onclick="obreEntrevista('${_idJs(studentId)}')">
+       ${eina ? '+ Preparar una entrevista' : '+ Apuntar una entrevista'}
      </button>`;
+}
+
+/* L'eina «Preparar l'entrevista» (opcional, js/preparaentrevistes.js). */
+function _entrEinaNova() {
+  try { return !!(window.PreparaEntrevistes && PreparaEntrevistes.hiEs()); } catch (e) { return false; }
 }
 
 /* Refresca l'apartat de la fitxa, però NOMÉS si la fitxa oberta és d'aquest
@@ -148,6 +158,14 @@ function obreEntrevista(studentId, id) {
   const _avisa = t => { if (typeof showToast === 'function') showToast(t, 'info'); };
   if (!_entrGrup()) { _avisa('Les entrevistes són del grup que tutoritzes.'); return; }
   if (_rid === undefined || _rid === null) { _avisa('Aquest alumne encara no és al full del grup.'); return; }
+
+  /* Amb l'eina «Preparar l'entrevista», s'obre allà. Si el servidor encara és
+     d'abans de la v404 (no desaria el text), el quadre de sempre: val més
+     això que una pantalla que no desa. */
+  if (_entrEinaNova()) {
+    if (PreparaEntrevistes.servidorBo()) { PreparaEntrevistes.obre(studentId, id || null); return; }
+    _avisa('Per preparar l\'entrevista amb l\'eina nova cal que el servidor estigui al dia (v404). De moment, el quadre de sempre.');
+  }
 
   _entrAlumne = studentId;
   _entrEditant = id || null;
@@ -226,12 +244,14 @@ async function desaEntrevista() {
   }
 }
 
+/* Torna true si s'ha esborrat (l'eina «Preparar l'entrevista» ho necessita
+   per saber si pot tancar la seva finestra). */
 async function esborraEntrevista(studentId, id) {
   const l = _entrDe(studentId);
   const e = l.find(x => String(x.id) === String(id));
-  if (!e) return;
+  if (!e) return false;
   if (!confirm('Vols esborrar l\'entrevista del ' + _entrDataText(e.data, e.hora) + '?' +
-               (e.nota ? ' També se n\'anirà el que hi has apuntat.' : ''))) return;
+               ((e.nota || e.det) ? ' També se n\'anirà el que hi has apuntat.' : ''))) return false;
   const grup = _entrGrup();
   const rid = (personal[studentId] || {}).rowId;
   /* Sense try/catch, confirmar l'esborrat no feia absolutament res quan el
@@ -247,9 +267,10 @@ async function esborraEntrevista(studentId, id) {
     await carregaEntrevistes(true);
     _entrPintaSiToca(studentId);
     showToast('Esborrada', 'success');
-  } else {
-    showToast((r && r.error) || 'No s\'ha pogut esborrar', 'error');
+    return true;
   }
+  showToast((r && r.error) || 'No s\'ha pogut esborrar', 'error');
+  return false;
 }
 
 function _entrMuntaModal() {

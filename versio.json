@@ -1,8 +1,10 @@
 {
-  "versio": "v402",
-  "data": "2026-12-02",
+  "versio": "v404",
+  "data": "2026-12-03",
   "titol": "Novetats d aquesta versió",
   "canvis": [
+    "Nova eina «Preparar l’entrevista» (per a tutors): prepares què vols dir a la família amb les notes, els assoliments, les observacions i els acords de l’última entrevista a la vista; durant l’entrevista marques el que ja has dit i apuntes el que es parla i el que acordeu; i en surt el text per entrar-la a ClickEdu, a punt de copiar. És opcional: si no la tens a Eines i la vols, demana-la a «Possibles actualitzacions», a l’Inici.",
+    "Si obres l’app des del web de l’escola (escorialvic.org), les imatges i el logo tornen a sortir, i també s’hi pot treballar sense connexió. Des de l’adreça de sempre no canvia res.",
     "Temporitzador: ara sona quan s’acaba (abans, a l’iPad i en tornar a obrir l’app, sovint no sonava) i és una alarma de debò, d’uns quatre segons. Amb «Provar el so» en pots comprovar el volum. Si hi surt l’avís groc, toca la pantalla un cop.",
     "L’app s’obre més de pressa: les teves dades hi són gairebé al moment, i uns segons després es confirmen soles amb el full. No has de fer res de diferent."
   ]

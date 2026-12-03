@@ -1,5 +1,5 @@
 /* Service Worker — cache PWA + notificacions a les 7h */
-const CACHE = 'vedruna-v402';
+const CACHE = 'vedruna-v404';
 const ASSETS = [
   './', './index.html', './manual.html', './css/main.css',
   './js/espera.js', './js/pdfhorari.js', './js/millores.js', './js/rol.js', './js/config.local.js', './js/memoria.js', './js/login.js', './js/app.js', './js/notes.js', './js/seients.js', './js/perfil.js', './js/grupview.js', './js/postits.js', './js/llibreta.js', './js/horari.js', './js/gwrite.js', './js/rubriques.js', './js/docents.js', './js/coordinacio.js', './js/regdocents.js', './js/segentrevistes.js', './js/horariclaustre-dades.js', './js/horariclaustre.js', './js/entrevistes.js', './js/notescomp.js', './js/reunions.js', './js/versio.js',
@@ -32,6 +32,7 @@ const ASSETS = [
   './js/aules.js',
   /* L'anàlisi del curs (v389): eina opcional, mateix motiu que les de sobre. */
   './js/analisi.js',
+  './js/preparaentrevistes.js',
   './img/logo-horitzontal.png', './img/link_gmail.png', './img/link_drive.png',
   './img/link_clickedu.png', './img/link_coordinacio.png', './img/link_classdojo.png',
 ];
@@ -46,8 +47,30 @@ const ASSETS = [
    amb el codi vell fins a la versió següent. Li va passar a en Pol amb
    l'arranjament de les notes de Tallers. `cache: 'reload'` obliga a anar a
    la xarxa. */
+/* ⚠ I AL WEB DE L'ESCOLA NO S'INSTAL·LAVA (2/12/2026).
+
+   El servidor de l'escola dona 403 a les imatges que diuen de quina pàgina
+   vénen (veure eines/publica-escola.js). El <meta name="referrer"> de la
+   pàgina no compta aquí dins: el service worker demana els fitxers pel seu
+   compte i diu que vénen de «…/sw.js». Amb un sol 403, la instal·lació
+   fallava sencera i l'app es quedava sense poder treballar sense connexió.
+
+   `cache.addAll()` del Chromium envia l'origen encara que la petició digui
+   que no (provat: amb `referrerPolicy: 'no-referrer'` i `referrer: ''`,
+   igual). Per això es baixen un a un amb `fetch()`, que sí que en fa cas, i
+   es guarden a mà. Com abans, si en falla un falla la instal·lació sencera:
+   una caixa a mitges serviria una app trencada. No toca el login: aquí no
+   hi ha res de Google. */
+function _baixaPerGuardar(u) {
+  const req = new Request(u, { cache: 'reload', referrerPolicy: 'no-referrer' });
+  return fetch(req).then(res => {
+    if (!res.ok) throw new Error(u + ': ' + res.status);
+    return res;
+  });
+}
 self.addEventListener('install',  e => e.waitUntil(caches.open(CACHE)
-  .then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' }))))
+  .then(c => Promise.all(ASSETS.map(u => _baixaPerGuardar(u).then(res => ({ u, res }))))
+    .then(totes => Promise.all(totes.map(x => c.put(x.u, x.res)))))
   .then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 

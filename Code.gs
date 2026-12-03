@@ -476,6 +476,68 @@ function _entrPublica_(ss, grup, detall) {
   return true;
 }
 
+/* ---------- PREPARAR, FER I RESUMIR L'ENTREVISTA (eina opcional, v404) ----------
+
+   En Pol, 3/12/2026: preparar-se què vol dir a la família, apuntar el que es
+   parla i s'acorda mentre dura l'entrevista, i que en surti el resum per
+   «entrar l'entrevista» a ClickEdu. L'eina és a js/preparaentrevistes.js.
+
+   ⚠ ON VA EL TEXT, I PER QUÈ NO A LA LLISTA DE SEMPRE.
+
+   Totes les entrevistes d'un grup viuen en UNA cel·la (`entrevistes_<grup>`),
+   i una cel·la no passa de MAX_CELA (45.000 caràcters). Amb el guió, el que
+   s'ha parlat i el resum de cada entrevista, una classe de 25 en passaria de
+   llarg a mig curs, i a partir d'aquell dia NO es desaria cap entrevista del
+   grup. Per això el text de cada entrevista va a la SEVA cel·la
+   (`entrevistaDet_<grup>#<id>`), i a la llista hi van només quatre coses
+   petites: el motiu, si té text a part (`det`) i el dia que es va entrar a
+   ClickEdu. Cada entrevista té tot el límit per a ella sola.
+
+   La clau és l'identificador de l'entrevista, no el de l'alumne: el de
+   l'alumne pot canviar (`_reclau_`, `_migraClaus_`) i el de l'entrevista no.
+
+   ⚠ ELS CAMPS NOUS ES CONSERVEN. El quadre d'entrevista de sempre envia
+   {id, data, hora, nota} i prou. Abans `nova` es feia de zero amb aquests
+   quatre: si s'editava des d'allà una entrevista preparada amb l'eina, se
+   n'anaven el motiu, el «ja és a ClickEdu» i la marca que té text a part.
+   Ara es parteix de l'entrevista que ja hi havia i només es canvia el que
+   arriba. */
+function _entrClauCont_(grup, id) { return 'entrevistaDet_' + grup + '#' + id; }
+function _entrIdBo_(id) { return /^[A-Za-z0-9_-]{1,60}$/.test(String(id || '')); }
+
+function _entrNetText_(v, max) { return String(v === null || v === undefined ? '' : v).slice(0, max); }
+/* Només el que l'eina fa servir, amb la forma que espera. El que arriba del
+   navegador no es desa tal qual. */
+function _entrNetCont_(c) {
+  c = (c && typeof c === 'object') ? c : {};
+  var llista = function (l) { return Array.isArray(l) ? l.slice(0, 200) : []; };
+  var ple = function (s) { return String(s).trim() !== ''; };
+  return {
+    punts: llista(c.punts).map(function (p) {
+      p = (p && typeof p === 'object') ? p : { t: p };
+      return { t: _entrNetText_(p.t, 4000), fet: p.fet === true };
+    }).filter(function (p) { return ple(p.t); }),
+    assistents: llista(c.assistents).map(function (a) { return _entrNetText_(a, 80).trim(); }).filter(ple),
+    altres: _entrNetText_(c.altres, 400),
+    parlat: _entrNetText_(c.parlat, 44000),
+    acords: llista(c.acords).map(function (a) { return _entrNetText_(a, 4000); }).filter(ple),
+    resum: _entrNetText_(c.resum, 44000),
+    resumEditat: c.resumEditat === true
+  };
+}
+
+/* El text d'una entrevista (el guió, el que s'ha parlat, els acords i el
+   resum). Només del SEU full: no surt mai cap a direcció. */
+function loadEntrevistaCont(ss, grup, id) {
+  if (!grup || !_entrIdBo_(id)) return { ok: false, error: 'Falta alguna dada' };
+  var r = _jsonDeCela_(ss, '_AppData', _entrClauCont_(grup, id));
+  if (r.malament) {
+    return { ok: false, error: 'El que hi ha desat d\'aquesta entrevista no es pot llegir (' + r.mida +
+      ' caràcters). No hi escriguis res i avisa en Pol: si es desés, s\'esborraria.' };
+  }
+  return { ok: true, contingut: r.hi ? _entrNetCont_(r.dades) : null };
+}
+
 /* Desa una entrevista (nova o editada). */
 function saveEntrevista(ss, grup, rowId, e) {
   if (!grup || rowId === undefined || rowId === null || rowId === '') {
@@ -492,9 +554,37 @@ function saveEntrevista(ss, grup, rowId, e) {
   if (!det[k]) det[k] = [];
 
   var id = String(e.id || '').trim();
-  var nova = { id: id || ('e' + Date.now()), data: data, hora: hora, nota: String(e.nota || '').trim() };
-
   var i = id ? _entrIndex_(det[k], id) : -1;
+  var abans = i >= 0 ? det[k][i] : {};
+  var nova = {
+    id: id || ('e' + Date.now()), data: data, hora: hora,
+    nota: (e.nota !== undefined) ? String(e.nota || '').trim() : String(abans.nota || '')
+  };
+  /* Els de l'eina: el que arriba, o el que ja hi havia (veure a dalt). */
+  var motiu = (e.motiu !== undefined) ? _entrNetText_(e.motiu, 60).trim() : String(abans.motiu || '');
+  if (motiu) nova.motiu = motiu;
+  var ce = (e.clickedu !== undefined) ? String(e.clickedu || '').trim() : String(abans.clickedu || '');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(ce)) nova.clickedu = ce;
+  if (abans.det) nova.det = true;
+
+  /* El text va a la seva cel·la, i ABANS que la llista: si no hi cap o falla,
+     no s'ha tocat res i la mestra ho veu a la pantalla. */
+  var contDesat = false;
+  if (e.contingut !== undefined && e.contingut !== null) {
+    if (!_entrIdBo_(nova.id)) return { ok: false, error: 'Aquesta entrevista no té un identificador bo' };
+    var clauC = _entrClauCont_(grup, nova.id);
+    /* Si el que hi ha no es pot llegir, no s'hi escriu a sobre. */
+    _capMalament_(_jsonDeCela_(ss, '_AppData', clauC), 'l\'entrevista');
+    var txt = JSON.stringify(_entrNetCont_(e.contingut));
+    if (txt.length > MAX_CELA) {
+      return { ok: false, error: 'Aquesta entrevista té massa text per desar-la (' + Math.round(txt.length / 1000) +
+        ' mil caràcters; el màxim són ' + Math.round(MAX_CELA / 1000) + ' mil). Escurça-la una mica. No s\'ha desat res.' };
+    }
+    sheetSetJSON(ss, '_AppData', clauC, txt);
+    nova.det = true;
+    contDesat = true;
+  }
+
   if (i >= 0) det[k][i] = nova; else det[k].push(nova);
 
   // Ordenades de la més nova a la més vella: és com es volen mirar
@@ -505,7 +595,10 @@ function saveEntrevista(ss, grup, rowId, e) {
   sheetSetJSON(ss, '_AppData', _entrClauDet_(grup), JSON.stringify(det));
   var compartit = _entrPublica_(ss, grup, det);
   SpreadsheetApp.flush();
-  return { ok: true, id: nova.id, quantes: det[k].length, compartit: compartit };
+  /* `contingut` diu al navegador que el text S'HA DESAT. Una biblioteca d'abans
+     de la v404 no el contesta: el navegador ho veu i ho diu, en lloc de donar
+     per desat un guió que el servidor ha llençat. */
+  return { ok: true, id: nova.id, quantes: det[k].length, compartit: compartit, contingut: contDesat };
 }
 
 function _entrIndex_(llista, id) {
@@ -523,6 +616,10 @@ function deleteEntrevista(ss, grup, rowId, id) {
   det[k].splice(i, 1);
   if (!det[k].length) delete det[k];
   sheetSetJSON(ss, '_AppData', _entrClauDet_(grup), JSON.stringify(det));
+  /* I el seu text, si en tenia (eina d'entrevistes): que no quedi orfe. */
+  if (_entrIdBo_(id) && sheetGetJSON(ss, '_AppData', _entrClauCont_(grup, id))) {
+    sheetSetJSON(ss, '_AppData', _entrClauCont_(grup, id), '');
+  }
   var compartit = _entrPublica_(ss, grup, det);
   SpreadsheetApp.flush();
   return { ok: true, quantes: (det[k] || []).length, compartit: compartit };
@@ -3974,6 +4071,7 @@ function handleRequest(e) {
       case 'getNotes':             result = getNotes(ss, body&&body.materia||p.materia, body&&body.trimestre||p.trimestre, body&&body.grup||p.grup); break;
       case 'loadEntrevistes':    result = loadEntrevistes(ss, (body&&body.grup)||p.grup); break;
       case 'saveEntrevista':     result = saveEntrevista(ss, body.grup, body.rowId, body.entrevista); break;
+      case 'loadEntrevistaCont': result = loadEntrevistaCont(ss, (body&&body.grup)||p.grup, (body&&body.id)||p.id); break;
       case 'deleteEntrevista':   result = deleteEntrevista(ss, body.grup, body.rowId, body.id); break;
       case 'getEntrevistesPub':  result = getEntrevistesPub(ss, (body&&body.grup)||p.grup); break;
       case 'loadEsmorzars':      result = loadEsmorzars(ss); break;
@@ -7754,7 +7852,7 @@ function getOrCreateDataSheet(ss, nom) {
    NO és el `BACKEND_MINIM` de `js/versio.js`: aquell és la biblioteca més
    vella amb què l'app encara funciona, i només es puja quan deixa de
    funcionar-hi. Aquest es puja sempre. */
-var BACKEND_VERSIO = 'v392';
+var BACKEND_VERSIO = 'v404';
 
 var MAX_CELA = 45000;
 
@@ -10411,6 +10509,11 @@ function grupsPrepara(ss, prova) {
         });
       var ke = _entrClauDet_(grup);
       if (sheetGetJSON(ss, '_AppData', ke)) { net.claus++; if (!prova) sheetSetJSON(ss, '_AppData', ke, ''); }
+      /* I el text de cada entrevista (eina d'entrevistes, v404): sense la
+         llista, quedaria orfe i sense ningú que el pogués esborrar. */
+      Object.keys(_appDataPrefix_(ss, '_AppData', 'entrevistaDet_' + grup + '#')).forEach(function (kc) {
+        if (sheetGetJSON(ss, '_AppData', kc)) { net.claus++; if (!prova) sheetSetJSON(ss, '_AppData', kc, ''); }
+      });
     });
     _oblidaMapaUids_();
 

@@ -612,3 +612,71 @@ Serveix a tutors, especialistes i direcció.
 
 **Depèn de:** només pantalla. Les crides al servidor ja hi eren totes; la
 mestra no ha de fer res.
+
+## `preparar-entrevistes` — Preparar l'entrevista
+
+**Què fa:** converteix «Entrevistes amb la família» en una eina de tres
+passos: preparar-la (motiu, guió, i el que l'app ja sap de l'alumne amb un
+«+» per passar-ho al guió), fer-la (qui hi ha, el guió per marcar, el que es
+parla, els acords) i el resum per entrar-la a ClickEdu (muntat sol, per
+copiar, amb una casella «Ja l'he entrat a ClickEdu»). I una pàgina amb tota
+la classe i filtres. Només per a qui tutoritza.
+
+**Fitxers:**
+- `js/preparaentrevistes.js` — tota l'eina (finestra, pàgina, desar,
+  esborrany). Neix apagada (`window.EINES_ENTREVISTES`); a una especialista
+  no li surt encara que la tingui encesa.
+- `js/entrevistes.js` — l'apartat de la fitxa diu el motiu i l'estat
+  (`PreparaEntrevistes.xipEstat`) i el botó obre l'eina
+  (`obreEntrevista` → `PreparaEntrevistes.obre`); `esborraEntrevista` torna
+  `true`/`false`.
+- `js/app.js` — `_fitxaNotesDades()` (el càlcul de la nota de la fitxa, tret
+  de `loadFitxaNotes` perquè l'eina en faci la línia de les notes sense
+  repetir-lo), el `<div>` de les notes d'altres mestres per classe i no per
+  id (la fitxa i la finestra el poden tenir alhora), `EINES_DESC`, la
+  redirecció de `#entrevistes` i el `aplicaInterficie()`.
+- `index.html` — `#navEntrevistes` a la llista d'eines, `#page-entrevistes`,
+  el `<script>`.
+- `css/main.css` — `.pe-*`. `sw.js` — el fitxer nou al cache.
+- `Code.gs` — `saveEntrevista` desa el text de cada entrevista a la seva
+  pròpia cel·la (`entrevistaDet_<grup>#<id>`) i a l'índex només hi posa
+  `motiu`, `clickedu` i `det:true`; `loadEntrevistaCont` el torna;
+  `deleteEntrevista` i el reinici l'esborren.
+- `eines/comprova-entrevistes-eina.js` (navegador de debò + `Code.gs` de
+  debò) i 8 proves a `eines/comprova-dades.js`.
+
+**Com funciona:**
+- **El text, a part.** L'índex `entrevistes_<grup>` és una sola cel·la per
+  a tot el grup; amb guions, acords i resums de 25 alumnes la passaria. Cada
+  entrevista té la seva cel·la, amb el mateix control de mida que la resta
+  (si no hi cap, no es desa res i ho diu).
+- **El servidor diu si ho té.** `saveEntrevista` torna `contingut:true` quan
+  ha desat el text; si no ho diu (un servidor d'abans de la v404, que el
+  llençaria sense queixar-se), l'eina no ho dona per desat. Si ja se sap que
+  el servidor és vell (`_backendVersio`), s'obre el quadre de sempre.
+- **Es desa sol** dos segons després de l'última tecla, una desada darrere
+  l'altra (mai dues alhora). Mentre no arriba al full, una còpia a
+  l'aparell (`entr_esb_<grup>#<fila>`): en tornar a obrir es recupera i es
+  torna a enviar.
+- **El resum** es munta amb el que s'ha apuntat i es refà a cada desada
+  mentre la mestra no l'hagi retocat (`resumEditat`).
+- **Les entrevistes de sempre** (amb `nota` i sense `det`): la nota passa a
+  «el que es parla» i es buida de l'índex a la mateixa desada que l'escriu
+  a la cel·la nova. Només obrir-la no canvia res.
+
+**Paranys:**
+1. **Que mirar no desi.** Passar pel pas 3 d'una entrevista nova no és cap
+   canvi: el resum només es pinta, i qui el posa a la petició és `peticio()`.
+2. **L'«anterior» del mateix dia.** Una de nova no té hora: si es comparava
+   «dia+hora», la feta al matí no sortia a la que es preparava a la tarda.
+3. **Un id per a dos llocs.** Les notes de les altres mestres es pintaven a
+   `#fitxaNotesAltres`; amb la fitxa i la finestra obertes n'hi havia dos i
+   s'omplia el de la fitxa. Ara és una classe buscada dins del contenidor.
+4. **Un esborrany per alumne.** Si en queda un d'una altra entrevista del
+   mateix alumne, s'envia abans d'obrir-ne cap altra; si no es pot, s'obre
+   aquella.
+5. Al mòbil, les pestanyes dels passos es diuen curt («Durant», «Resum»):
+   llargues, la tercera quedava fora i s'havia de fer lliscar.
+
+**Depèn de:** també `Code.gs` (v404): en Pol enganxa la biblioteca un sol
+cop. La mestra no ha de fer res.

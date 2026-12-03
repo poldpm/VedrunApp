@@ -1105,6 +1105,17 @@ window.IA_COST   = true;
 window.EINES_ANALISI = true;
 
 /* ============================================================
+   PREPARAR L'ENTREVISTA (v404). En Pol, 3/12/2026: preparar-se què
+   vol dir a la família, apuntar el que es parla i s'acorda, i que en
+   surti el text per «entrar l'entrevista» a ClickEdu. «Primer a la
+   meva»; a la resta de tutors, com a possible actualització.
+   Eines → Entrevistes (i el botó de la targeta i de la fitxa).
+   Necessita la biblioteca v404: amb una de més vella, s'obre el quadre
+   de sempre.
+   ============================================================ */
+window.EINES_ENTREVISTES = true;
+
+/* ============================================================
    FIREBASE — LA PROVA DE LA MUDANÇA, NOMÉS A L'APP D'EN POL
    ------------------------------------------------------------
    Des de l'1/12/2026. La llista d'alumnes dels grups i les seves
