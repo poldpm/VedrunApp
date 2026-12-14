@@ -1,0 +1,3048 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8">
+  <!-- L'app vella es va tancar el 14/12/2026. Aquesta còpia només s'obre si l'aparell
+       té canvis sense enviar (js/tancada.js); si no, porta a la pàgina de tancament. -->
+  <script src="js/tancada.js"></script>
+  <script>tancada.vella();</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vedruna Escorial Vic · Gestió de Notes</title>
+  <link rel="icon" type="image/x-icon" href="img/favicon.ico?v=10">
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg?v=10">
+  <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png?v=10">
+  <link rel="icon" type="image/png" sizes="16x16" href="img/favicon-16.png?v=10">
+  <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png?v=10">
+  <meta name="theme-color" content="#4A1520">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Gestió Curs">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://script.google.com">
+  <link rel="preconnect" href="https://script.googleusercontent.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css?v=v404">
+</head>
+<body>
+  <!-- ⚠ El primer que troba el tabulador: saltar-se el menú i anar al
+       contingut. Sense això calia passar 24 elements a cada pantalla
+       (auditoria 6/9/2026). -->
+  <a href="#contingut" class="salta-al-contingut">Salta al contingut</a>
+
+  <!-- Botó menú (només mòbil) -->
+  <button class="mobile-menu-btn" id="mobileMenuBtn" onclick="toggleSidebar()" aria-label="Obrir menú">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+  </button>
+
+<!-- LA PANTALLA D'ARRENCADA
+       És la primera cosa que veu qualsevol cada matí, i per això és a
+       l'HTML i no la pinta el JS: ha de ser-hi des del primer instant,
+       abans que carregui res. Se'n va sola quan l'app ja té les dades. -->
+  <div class="arrencada" id="arrencada">
+    <div class="arrencada-caixa">
+      <img class="arrencada-logo" src="img/logo-horitzontal.png" alt="Vedruna Escorial Vic">
+      <p class="arrencada-curs">Curs 2026 · 2027</p>
+      <div class="arrencada-barra" role="progressbar" aria-label="Carregant"><span></span></div>
+      <p class="arrencada-estat" id="arrencadaEstat" role="status" aria-live="polite">Posant-ho tot al dia…</p>
+      <button type="button" class="arrencada-surt" id="arrencadaSurt" onclick="_arrencadaFora(true)" hidden>
+        Entrar igualment
+      </button>
+    </div>
+  </div>
+
+  <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+  <!-- SIDEBAR -->
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <img src="img/logo-horitzontal.png" alt="Vedruna Escorial Vic">
+      <p class="sidebar-brand-title" id="sidebarBrandTitle">Gestió de curs · Tutors</p>
+    </div>
+    <div class="sidebar-nav">
+      <a class="nav-item nav-item-profile nav-item-profile-top" href="#" onclick="showPage('perfil'); return false;">
+        <span class="nav-profile-avatar" id="navProfileAvatar">M</span>
+        <span class="nav-profile-name" id="navProfileName">El meu perfil</span>
+      </a>
+
+      <div class="nav-section-label">General</div>
+
+      <a class="nav-item" href="#" onclick="showPage('home'); return false;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        Inici
+      </a>
+      <a class="nav-item" href="#" onclick="showPage('horari'); return false;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        Horari
+      </a>
+      <a class="nav-item" href="#" onclick="showPage('planning'); return false;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
+        Planning setmanal
+      </a>
+      <a class="nav-item" href="#" onclick="showPage('calendari'); return false;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><circle cx="12" cy="16" r="2" fill="currentColor"/></svg>
+        Calendari mensual
+      </a>
+      <a class="nav-item" href="#" onclick="showPage('tasques'); return false;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><polyline points="4 6 5 7 7 5"/><polyline points="4 12 5 13 7 11"/><polyline points="4 18 5 19 7 17"/></svg>
+        Tasques
+      </a>
+      <a class="nav-item" id="navAlumnes" href="#" onclick="showPage('alumnes'); return false;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Alumnes
+      </a>
+      <!-- NOMÉS a l'app de direcció: _rolAplicaInterficie() l'ensenya -->
+      <a class="nav-item" id="navDocents" style="display:none" href="#" onclick="showPage('docents'); return false;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+        Docents
+      </a>
+      <a class="nav-item" href="#" onclick="showPage('observacions'); return false;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        Observacions
+      </a>
+      <a class="nav-item" href="#" onclick="showPage('assoliments'); return false;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><polyline points="16 8 10 14 7 11"/></svg>
+        Assoliments
+      </a>
+      <a class="nav-item" href="#" onclick="showPage('registres'); return false;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/></svg>
+        Registres d'aula
+      </a>
+
+      <div class="nav-section-label" style="margin-top:10px;">Assignatures</div>
+      <div id="navAssignatures">
+        <!-- Es genera dinàmicament del perfil (perfilRenderNavAssigs) -->
+      </div>
+
+      <!-- Les eines: un sol botó que obre la pàgina amb una targeta per
+           eina. Fins a la v295 hi havia un desplegable al menú i això era
+           opcional; des de la v296 és l'única manera, per a tothom. -->
+      <a class="nav-item nav-item-eines" id="navEinesPagina" href="#" onclick="showPage('eines'); return false;">
+        <!-- Una caixa d'eines. ⚠ NO la clau anglesa: és la mateixa icona que
+             l'assignatura «Tallers» (veure `_assigIcon`), i just a sota de les
+             assignatures semblava una assignatura més (en Pol, 17/10/2026). -->
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 9V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v3"/><path d="M3 14h18"/></svg>
+        Eines
+      </a>
+      <!-- ⚠ AQUESTA LLISTA NO ES VEU, I HA DE SEGUIR AQUÍ.
+
+           És d'on surten les targetes de la pàgina d'Eines
+           (`renderEines()`): d'aquí en treu la icona, el rètol i quina
+           pàgina obre cadascuna. Si una eina s'afegeix aquí, la targeta hi
+           apareix sola; i les que una mestra no té (`#navSeients` a una
+           especialista, `#navRubaval` o `#navAules` a qui no les ha
+           demanades) no hi surten, perquè el seu botó ja queda amagat.
+           Per tant: afegir una eina = afegir-hi un `<a>` aquí dins. -->
+      <div id="einesItems" style="display:none">
+        <a class="nav-item" href="#" onclick="showPage('grups'); return false;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="7" r="3"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><circle cx="17" cy="7" r="3"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>
+          Generador de grups
+        </a>
+        <a class="nav-item" href="#" onclick="showPage('comentaris'); return false;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          Generador de comentaris
+        </a>
+        <a class="nav-item" id="navSeients" href="#" onclick="showPage('seients'); return false;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg>
+          Distribució de l'aula
+        </a>
+        <a class="nav-item" href="#" onclick="showPage('reunions'); return false;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><polyline points="9 15 11 17 15 13"/></svg>
+          Convocar reunions
+        </a>
+        <a class="nav-item" href="#" onclick="showPage('postits'); return false;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9l7-7V5a2 2 0 0 0-2-2z"/><path d="M15 21v-6a2 2 0 0 1 2-2h4"/></svg>
+          Notes i post-its
+        </a>
+        <!-- La meva llibreta: neix amagada. Només la veu qui tingui
+             `window.EINES_LLIBRETA = true` al seu js/personal.js. -->
+        <a class="nav-item" id="navLlibreta" style="display:none" href="#" onclick="showPage('llibreta'); return false;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          La meva llibreta
+        </a>
+        <!-- Aules lliures: neix amagada. Només la veu qui tingui
+             `window.EINES_AULES = true` al seu js/personal.js. -->
+        <a class="nav-item" id="navAules" style="display:none" href="#" onclick="showPage('aules'); return false;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18"/><path d="M5 21V8l7-5 7 5v13"/><path d="M10 21v-5h4v5"/></svg>
+          Aules lliures
+        </a>
+        <!-- Rúbriques d'avaluació: neix amagada. Només la veu qui tingui
+             `window.EINES_RUBAVAL = true` al seu js/personal.js. -->
+        <a class="nav-item" id="navRubaval" style="display:none" href="#" onclick="showPage('rubaval'); return false;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/><path d="M13 14h5M13 17h3"/></svg>
+          Rúbriques d'avaluació
+        </a>
+        <!-- Anàlisi del curs: neix amagada. Només la veu qui tingui
+             `window.EINES_ANALISI = true` al seu js/personal.js. -->
+        <a class="nav-item" id="navAnalisi" style="display:none" href="#" onclick="showPage('analisi'); return false;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6" rx="0.5"/><rect x="12" y="8" width="3" height="10" rx="0.5"/><rect x="17" y="5" width="3" height="13" rx="0.5"/></svg>
+          Anàlisi del curs
+        </a>
+        <!-- Entrevistes (preparar-les, apuntar i resum per a ClickEdu): neix
+             amagada. Només la veu qui tingui `window.EINES_ENTREVISTES = true`
+             al seu js/personal.js. Veure js/preparaentrevistes.js. -->
+        <a class="nav-item" id="navEntrevistes" style="display:none" href="#" onclick="showPage('entrevistes'); return false;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>
+          Entrevistes
+        </a>
+        <!-- Temporitzador: neix amagat. Només el veu qui tingui
+             `window.EINES_TEMPORITZADOR = true` al seu js/personal.js. -->
+        <a class="nav-item" id="navTemporitzador" style="display:none" href="#" onclick="showPage('temporitzador'); return false;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M9 2h6"/></svg>
+          Temporitzador
+        </a>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="sidebar-footer-row">
+        <a class="nav-item nav-item-half" href="manual.html" target="_blank">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          Manual d'ús
+        </a>
+        <a class="nav-item nav-item-half" href="#" onclick="openConfig(); return false;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+          Configuració
+        </a>
+      </div>
+      <div class="sidebar-sync-row">
+        <a class="sidebar-sheets-link" href="#" id="linkFullPrincipal" target="_blank" title="Obrir full de càlcul" onclick="return _obreFullPrincipal(event)">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          Full de càlcul
+        </a>
+        <div class="sidebar-sync">
+          <div class="sync-dot" id="syncDot"></div>
+          <span id="syncText">No configurat</span>
+          <span id="syncHora" class="sync-hora" style="display:none"></span>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- MAIN -->
+  <div class="main" id="contingut" role="main" tabindex="-1">
+
+
+    <!-- PÀGINA: INICI -->
+    <div class="page-content" id="page-home">
+      <section class="hero">
+        <p class="hero-eyebrow">Curs 2026 · 2027</p>
+        <h1 class="hero-title" id="heroGreeting">Benvingut/da!</h1>
+        <p class="hero-tagline">Un gran curs necessita una gran organització.</p>
+      </section>
+
+      <div class="setup-banner" id="setupBanner">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <div class="setup-banner-text">
+          <strong>Pas 1:</strong> Configura la connexió amb Google Sheets via Apps Script.
+          <button type="button" class="setup-banner-link" onclick="openConfig()">Obrir configuració →</button>
+        </div>
+      </div>
+      <div id="statsRow" style="display:none"></div>
+
+      <!-- ACCÉS RÀPID -->
+      <div style="margin-top:12px">
+        <div class="home-accions-grid">
+          <div class="home-accio" id="homeAccioAlumnes" onclick="showPage('alumnes')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Alumnes
+          </div>
+          <div class="home-accio" onclick="showPage('planning')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
+            Planning
+          </div>
+          <div class="home-accio" onclick="showPage('calendari')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><circle cx="12" cy="16" r="2" fill="currentColor"/></svg>
+            Calendari
+          </div>
+          <div class="home-accio" onclick="showPage('tasques')" style="position:relative">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><polyline points="4 6 5 7 7 5"/><polyline points="4 12 5 13 7 11"/><polyline points="4 18 5 19 7 17"/></svg>
+            Tasques
+            <span class="home-badge" id="homeTasquesBadge" style="display:none"></span>
+          </div>
+          <div class="home-accio" onclick="showPage('observacions')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            Observacions
+          </div>
+          <div class="home-accio" onclick="showPage('registres')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/></svg>
+            Registres d'aula
+          </div>
+        </div>
+      </div>
+
+  
+
+    <!-- AVÍS FORT — sobre «Possibles actualitzacions»
+         Neix amagat. Només el veu qui el tingui encès al seu js/personal.js
+         (`window.AVIS_INICI = '<id de l avis>'`) i mentre no l'hagi marcat
+         com a llegit. Un cop marcat, no torna a sortir mai més, ni en un
+         altre aparell: es desa al perfil. El TEXT viu aquí; l'id només diu
+         quin avís és, per si algun dia n'hi ha un altre. Veure
+         js/millores.js. -->
+      <div class="home-avis-fort" id="avisInici" style="display:none" role="alert">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <div class="home-avis-fort-cos">
+          <p class="home-avis-fort-text">Els <strong>assoliments</strong> ja es generen sols. A Assoliments hi trobaràs els objectius d'aprenentatge que ha publicat direcció per al teu curs i el trimestre: <strong>ja no els has d'entrar un per un</strong> ni descarregar cap document. Només has de marcar cada alumne. De moment hi ha els del 1r trimestre i encara estan en revisió, i si hi veus res estrany tens el botó <strong>Avís d'error</strong> al costat d'«Afegir objectiu».</p>
+          <button type="button" class="home-avis-fort-ok" onclick="avisIniciMarcaLlegit()">Marcar com a llegit</button>
+        </div>
+      </div>
+
+    <!-- POSSIBLES ACTUALITZACIONS -->
+      <button type="button" class="home-millores" onclick="obreMillores()">
+        <svg id="homeMilloresEstrella" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2l2.4 5.6L20 9l-4.4 3.7L17 19l-5-3-5 3 1.4-6.3L4 9l5.6-1.4z"/></svg>
+        <span class="home-millores-compte" id="homeMilloresCompte" style="display:none" role="status"></span>
+        <span class="home-millores-text">
+          <strong>Possibles actualitzacions</strong>
+          <span>Coses que altres mestres ja fan servir. Si te'n serveix cap, demana-la.</span>
+        </span>
+      </button>
+
+
+      <!-- BLOC AVUI + SETMANA -->
+      <div class="home-top-grid" style="margin-top:12px">
+
+        <!-- Avui: horari + subtext -->
+        <div class="home-card home-avui">
+          <div class="home-card-header">
+            <span class="home-card-label" id="homeAvuiLabel">Avui</span>
+            <span class="home-card-header-right" id="homeTrimestreLabel"></span>
+          </div>
+          <!-- Les coses d'avui que no són una franja de l'horari: qui fa
+               anys i el que hi hagi apuntat al dia d'avui del planning.
+               Van a dalt de tot perquè es vegin sense desplaçar, i el bloc
+               no hi és quan no hi ha res a dir. -->
+          <div id="homeAvuiDestacats" class="home-avui-destacats" style="display:none"></div>
+          <div id="homeHorari" class="home-horari-list">
+            <p class="home-empty-hint">L'horari es mostrarà quan estigui configurat.</p>
+          </div>
+        </div>
+
+        <!-- Recordatoris: tasques d'avui + coses de la setmana -->
+        <div class="home-card home-recordatoris">
+          <div class="home-card-header">
+            <span class="home-card-label">Per tenir en compte</span>
+          </div>
+          <div id="homeRecordatoris" class="home-rec-list">
+            <p class="home-empty-hint">Sense recordatoris per avui.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- BLOC SETMANA -->
+      <div class="home-card home-setmana" style="margin-top:12px">
+        <div class="home-card-header">
+          <span class="home-card-label">Com pinta la setmana</span>
+          <button class="btn btn-ghost btn-sm" onclick="showPage('planning')">Veure planning →</button>
+        </div>
+        <div id="homeSetmana" class="home-setmana-grid"></div>
+      </div>
+
+
+      <!-- ENLLAÇOS D'INTERÈS -->
+      <div style="margin-top:12px">
+        <div class="home-links-mini">
+          <a class="home-link-mini" href="https://mail.google.com/mail/u/0/#inbox" target="_blank" title="Gmail">
+            <img src="img/link_gmail.png" alt="Gmail" width="40" height="40">
+          </a>
+          <a class="home-link-mini" href="https://drive.google.com/drive/my-drive" target="_blank" title="Google Drive">
+            <img src="img/link_drive.png" alt="Google Drive" width="40" height="40">
+          </a>
+          <a class="home-link-mini" href="https://escorialvic.clickedu.eu/user.php?action=login" target="_blank" title="Clickedu">
+            <img src="img/link_clickedu.png" alt="Clickedu" width="40" height="40">
+          </a>
+          <a class="home-link-mini" data-cfg="coordinacio" href="#" target="_blank" title="Coordinació">
+            <img src="img/link_coordinacio.png" alt="Coordinació" width="40" height="40">
+          </a>
+          <a class="home-link-mini" data-cfg="classdojo" href="#" target="_blank" title="ClassDojo">
+            <img src="img/link_classdojo.png" alt="ClassDojo" width="40" height="40">
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- PÀGINA: HORARI -->
+    <div class="page-content page-hidden" id="page-horari">
+      <div class="page-inner">
+        <div class="horari-header">
+          <div>
+            <h1 class="hero-title" style="margin:0">Horari</h1>
+            <p class="hero-tagline" style="margin:4px 0 0">La teva plantilla setmanal. En aplicar-la, omple el planning de tot el curs.</p>
+          </div>
+          <div class="horari-header-actions">
+            <button class="btn btn-ghost btn-sm" onclick="obrePdfHorari()">Omplir-lo amb el PDF</button>
+            <button class="btn btn-ghost btn-sm" onclick="obreImportHorari()">Importar ràpid</button>
+            <button class="btn btn-primary btn-sm" onclick="aplicarHorariAlPlanning()">Aplicar al planning</button>
+          </div>
+        </div>
+        <div class="horari-grid-wrap">
+          <table class="horari-grid" id="horariGrid"></table>
+        </div>
+        <p class="modal-hint" style="margin-top:12px">Clica una casella per assignar-hi una matèria. Les matèries que posis aquí es crearan automàticament a l'app.</p>
+      </div>
+    </div>
+
+    <!-- EL QUE EL LECTOR NO HA ENTÈS DEL DOCUMENT -->
+    <div class="modal-overlay" id="dubtesOverlay" onclick="if(event.target===this)tancaDubtes()">
+      <div class="modal" style="width:min(680px, calc(100vw - 32px))">
+        <div class="modal-header">
+          <div>
+            <div class="modal-header-title">Coses del document que no he sabut col·locar</div>
+            <div class="modal-header-sub" id="dubtesSub">—</div>
+          </div>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="tancaDubtes()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-hint" style="margin:0 0 14px">
+            Quan no estic segur de qui és una cosa del document, <strong>no la poso a la fitxa
+            de ningú</strong> i te la deixo aquí. Val més que hi falti a que surti al nen
+            equivocat.
+          </p>
+          <div id="dubtesLlista"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" onclick="tancaDubtes()">Tancar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: editar casella d'horari -->
+    <div class="modal-overlay" id="horariCellOverlay" onclick="if(event.target===this)closeHorariCell()">
+      <div class="modal" style="max-width:420px">
+        <div class="modal-header">
+          <div class="modal-header-title" id="horariCellTitle">Casella</div>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closeHorariCell()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="modal-body">
+          <div class="modal-field">
+            <div class="modal-label">Matèria</div>
+            <!-- Enter desa: és un camp sol amb un botó Desar, i prémer Enter
+                 aquí no feia res (segona auditoria, 8/9/2026). Amb 35 caselles
+                 per omplir, haver d'agafar el ratolí a cada una és molta feina. -->
+            <input class="modal-input" id="horariCellAssig" list="horariAssigList" placeholder="Ex: Matemàtiques" autocomplete="off" maxlength="40" aria-label="Matèria" onkeydown="if(event.key==='Enter'){event.preventDefault();desarHorariCell();}">
+            <datalist id="horariAssigList"></datalist>
+            <div class="modal-hint">Escriu-la o tria'n una de ja existents.</div>
+          </div>
+          <div class="horari-quick" id="horariQuickChips"></div>
+          <div class="horari-rols-block" id="horariRolsBlock" style="display:none">
+            <div class="modal-label" style="margin-top:16px">Encàrrecs del pati</div>
+            <div class="horari-rols" id="horariRolsChips"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" onclick="buidarHorariCell()">Buidar</button>
+          <button class="btn btn-primary" onclick="desarHorariCell()">Desar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: importar horari ràpid -->
+    <div class="modal-overlay" id="importHorariOverlay" onclick="if(event.target===this)closeImportHorari()">
+      <div class="modal" style="max-width:560px">
+        <div class="modal-header">
+          <div>
+            <div class="modal-header-title">Importar horari</div>
+            <div class="modal-header-sub">Enganxa'l i l'app l'omple sol</div>
+          </div>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closeImportHorari()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="modal-body">
+          <div class="modal-field">
+            <div class="modal-label">Enganxa l'horari</div>
+            <textarea class="modal-textarea" id="importHorariText" rows="9" oninput="_renderImportPreview()" placeholder="Una fila per franja horària, i les matèries de dilluns a divendres separades per tabulador o coma.
+
+Exemple:
+Matemàtiques, Català, Medi, Anglès, Matemàtiques
+Català, Matemàtiques, Anglès, Medi, Català
+..." aria-label="Enganxa aquí l horari"></textarea>
+            <div class="modal-hint">Pots copiar-lo directament d'un full de càlcul (les columnes s'enganxen amb tabuladors). Cada fila = una franja; cada columna = un dia (dilluns→divendres). No hi posis la fila del pati: la zona de vigilància s'anota després clicant les caselles de pati.</div>
+          </div>
+          <div id="importHorariPreview" class="import-preview"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" onclick="closeImportHorari()">Cancel·lar</button>
+          <button class="btn btn-primary" onclick="aplicarImportHorari()">Omplir horari</button>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- POSSIBLES ACTUALITZACIONS -->
+    <div class="modal-overlay" id="milloresOverlay" onclick="if(event.target===this)tancaMillores()">
+      <div class="modal" style="width:min(680px, calc(100vw - 32px))">
+        <div class="modal-header">
+          <div>
+            <div class="modal-header-title">Possibles actualitzacions</div>
+            <div class="modal-header-sub">Coses que ja funcionen a l'app d'algú altre</div>
+          </div>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="tancaMillores()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-hint" style="margin:0 0 14px">
+            Llegeix-les amb calma. Si te'n serveix alguna, clica <strong>«Jo la vull!»</strong>
+            i li arribarà a en Pol amb el teu nom. No es fa res fins que ell t'ho prepari.
+          </p>
+          <div id="milloresLlista"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" onclick="tancaMillores()">Tancar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DEMANAR-NE UNA -->
+    <div class="modal-overlay" id="milloraConfirmaOverlay" onclick="if(event.target===this)tancaMilloraConfirma()">
+      <div class="modal" style="width:min(480px, calc(100vw - 32px))">
+        <div class="modal-header">
+          <div>
+            <div class="modal-header-title">Demanar-la</div>
+            <div class="modal-header-sub" id="milloraConfirmaQue">—</div>
+          </div>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="tancaMilloraConfirma()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="modal-body">
+          <div class="modal-field">
+            <label class="modal-label" for="milloraNota">Vols dir-li res més? (opcional)</label>
+            <textarea class="modal-textarea" id="milloraNota" rows="3" placeholder="Ex: si pot ser abans de les entrevistes de desembre, millor."></textarea>
+            <div class="modal-hint">S'enviarà un correu a en Pol amb el teu nom i què demanes. Res més.</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" onclick="tancaMilloraConfirma()">Cancel·lar</button>
+          <button class="btn btn-primary" onclick="milloraEnvia()">Enviar-li</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TINC UNA IDEA! (des de la pàgina d'Eines) -->
+    <div class="modal-overlay" id="ideaOverlay" onclick="if(event.target===this)tancaIdea()">
+      <div class="modal" style="width:min(520px, calc(100vw - 32px))">
+        <div class="modal-header">
+          <div>
+            <div class="modal-header-title">Tinc una idea!</div>
+            <div class="modal-header-sub">Una eina que et faria servei, o una cosa que t'aniria millor d'una altra manera</div>
+          </div>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="tancaIdea()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="modal-body">
+          <div class="modal-field">
+            <label class="modal-label" for="ideaText">Explica-la com et surti</label>
+            <textarea class="modal-textarea" id="ideaText" rows="5" placeholder="Escriu la teva idea aquí"></textarea>
+            <div class="modal-hint">No cal que estigui ben rodona ni que sàpigues com es faria: amb entendre què necessites ja n'hi ha prou. S'enviarà un correu a en Pol amb el teu nom i el que escriguis aquí. Res més.</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" onclick="tancaIdea()">Cancel·lar</button>
+          <button class="btn btn-primary" onclick="ideaEnvia()">Enviar-li</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- IMPORTAR L'HORARI DES DEL PDF DE L'ESCOLA -->
+    <div class="modal-overlay" id="pdfHorariOverlay" onclick="if(event.target===this)tancaPdfHorari()">
+      <div class="modal" style="width:min(780px, calc(100vw - 32px))">
+        <div class="modal-header">
+          <div>
+            <div class="modal-header-title">L'horari, des del PDF de l'escola</div>
+            <div class="modal-header-sub">Adjunta'l i s'omple sol</div>
+          </div>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="tancaPdfHorari()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="modal-body">
+          <div class="modal-field" id="pdfHorariTria">
+            <label class="modal-label" for="pdfHorariFitxer">El PDF dels horaris</label>
+            <input class="form-input" type="file" id="pdfHorariFitxer" accept="application/pdf,.pdf" onchange="_pdfHorariObre(this.files[0])">
+            <div class="modal-hint">És el que passa la direcció a principi de curs. Pots adjuntar-hi el de tota l'escola: buscaré la teva pàgina. No surt d'aquest ordinador.</div>
+          </div>
+
+          <div id="pdfHorariQui" style="display:none"></div>
+          <div id="pdfHorariPrevi"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" onclick="tancaPdfHorari()">Cancel·lar</button>
+          <button class="btn btn-primary" id="pdfHorariBtn" onclick="_pdfHorariAplica()" disabled>Omplir l'horari</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: adjuntar el PDF d'horaris de tot el claustre (direcció) -->
+    <div class="modal-overlay" id="horClaPdfOverlay" onclick="if(event.target===this)tancaHorClaPdf()">
+      <div class="modal" style="width:min(780px, calc(100vw - 32px))">
+        <div class="modal-header">
+          <div>
+            <div class="modal-header-title">L'horari de tot el claustre</div>
+            <div class="modal-header-sub">Des del PDF que passa l'escola</div>
+          </div>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="tancaHorClaPdf()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="modal-body">
+          <div class="modal-field">
+            <label class="modal-label" for="horClaFitxer">El PDF dels horaris</label>
+            <input class="form-input" type="file" id="horClaFitxer" accept="application/pdf,.pdf" onchange="_horClaLlegeixPdf(this.files[0])">
+            <div class="modal-hint">El d'horaris dels mestres, el que porta una pàgina per mestra. El llegeix aquest ordinador; el que es desa és el resultat, i el veurà tot l'equip directiu.</div>
+          </div>
+          <div class="modal-field">
+            <label class="modal-label" for="horClaCurs">De quin curs és (opcional)</label>
+            <input class="modal-input" type="text" id="horClaCurs" placeholder="Ex: 26-27" autocomplete="off">
+          </div>
+          <div id="horClaPdfPrevi"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" onclick="tancaHorClaPdf()">Cancel·lar</button>
+          <button class="btn btn-primary" id="horClaPdfBtn" onclick="horClaDesaPdf()" disabled>Desar l'horari</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PÀGINA: TASQUES -->
+    <div class="page-content page-hidden" id="page-tasques">
+      <div class="tasques-layout tasques-layout-single">
+
+        <!-- Columna principal -->
+        <div class="tasques-main">
+          <div class="tasques-topbar">
+            <!-- Els filtres de categoria els pinta tqRenderFiltres(): cada
+                 mestra té les seves i comença sense cap. -->
+            <div class="tasques-filters" id="tasquesFilters"></div>
+            <button class="btn btn-ghost btn-sm" id="tqNeteja" onclick="netejarTasquesFetes()" style="display:none;color:#EF4444;border-color:#FECACA">🗑 Netejar fetes</button>
+            <button class="btn btn-primary btn-sm" onclick="openTasca(null)">+ Nova tasca</button>
+          </div>
+
+          <div id="tasquesList" class="tasques-list"></div>
+        </div>
+
+        <!-- Google Tasks ocultes (es carreguen i integren a la llista principal) -->
+        <div id="gtasquesList" style="display:none"></div>
+        <button id="gtasquesRefreshBtn" style="display:none" onclick="loadGoogleTasks(true)"></button>
+      </div>
+    </div>
+
+    <!-- MODAL: nova/editar tasca -->
+    <div class="modal-overlay" id="tascaOverlay" onclick="if(event.target===this)closeTasca()">
+      <div class="modal" style="max-width:460px">
+        <div class="modal-header">
+          <div><div class="modal-header-title" id="tascaModalTitle">Nova tasca</div></div>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closeTasca()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="modal-field">
+            <div class="modal-label">Títol *</div>
+            <input class="modal-input" required aria-required="true" id="tascaTitol" type="text" placeholder="Ex: Enviar circular als pares" aria-label="Títol" maxlength="120">
+          </div>
+          <div class="modal-field">
+            <div class="modal-label">Descripció (opcional)</div>
+            <textarea class="modal-textarea" id="tascaDesc" rows="3" placeholder="Detalls, context, notes…" aria-label="Descripció (opcional)" maxlength="2000"></textarea>
+          </div>
+          <div class="modal-field">
+            <div class="modal-label">Categoria</div>
+            <!-- Les pinta tqRenderRadios() amb les categories d'aquesta
+                 mestra. Si no en té cap, hi surt només «Sense categoria». -->
+            <div class="tq-cat-btns" id="tascaCatBtns"></div>
+            <button type="button" class="btn btn-ghost btn-sm" style="margin-top:8px"
+                    onclick="obreCatsTasques()">Gestionar les categories…</button>
+          </div>
+          <div class="modal-field">
+            <div class="modal-label">Data límit (opcional)</div>
+            <input class="modal-input" id="tascaData" type="date" aria-label="Data límit (opcional)">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" id="tascaDelBtn" onclick="deleteTasca()" style="display:none">Eliminar</button>
+          <button class="btn btn-secondary" onclick="closeTasca()">Cancel·lar</button>
+          <button class="btn btn-primary" onclick="saveTasca()">Guardar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: les categories de tasques d'aquesta mestra -->
+    <div class="modal-overlay" id="tqCatsOverlay" onclick="if(event.target===this)tancaCatsTasques()">
+      <div class="modal" style="max-width:460px">
+        <div class="modal-header">
+          <div>
+            <div class="modal-header-title">Les teves categories de tasques</div>
+            <div class="modal-header-sub">Són només teves. Pots afegir-ne, canviar-los el nom o treure-les.</div>
+          </div>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="tancaCatsTasques()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div id="tqCatList" style="margin-bottom:16px"></div>
+          <div style="display:flex;gap:10px;align-items:flex-end">
+            <div class="modal-field" style="flex:1;margin-bottom:0">
+              <div class="modal-label">Afegir-ne una</div>
+              <input class="modal-input" id="tqCatNova" type="text" maxlength="24"
+                     placeholder="Ex: Reunions" aria-label="Nom de la categoria nova"
+                     onkeydown="if(event.key==='Enter'){event.preventDefault();afegeixCatTasca();}">
+            </div>
+            <button class="btn btn-primary" onclick="afegeixCatTasca()">Afegir</button>
+          </div>
+          <p class="modal-nota" style="margin-top:12px">
+            Si treus una categoria, les tasques que la feien servir es queden sense categoria: no se n'esborra cap.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary" onclick="tancaCatsTasques()">Fet</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PÀGINA: DISTRIBUCIÓ DE L'AULA -->
+    <div class="page-content page-hidden" id="page-seients">
+      <div class="seients-header">
+        <div>
+          <h1 class="hero-title" style="margin:0">Distribució de l'aula</h1>
+          <p class="hero-desc" style="margin:2px 0 0">Munta les taules, reparteix els alumnes i evita repetir parelles.</p>
+        </div>
+        <div class="seients-header-actions">
+          <button class="btn btn-ghost btn-sm" onclick="seientsClearLayout()" title="Buida totes les taules">Buidar</button>
+          <button class="btn btn-ghost btn-sm" onclick="seientsAutoAssign()" title="Reparteix els alumnes evitant repeticions">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+            Repartir alumnes
+          </button>
+          <button class="btn btn-primary btn-sm" onclick="seientsSave()" title="Desa aquesta distribució i registra les parelles">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            Desar distribució
+          </button>
+        </div>
+      </div>
+
+      <!-- Quin grup s'està col·locant (NOMÉS a l'app de direcció) -->
+      <p class="dir-avis-grup" id="seientsGrupAvis" style="display:none" role="status" aria-live="polite"></p>
+      <!-- I, si té grups al perfil, el tria aquí mateix (veure js/seients.js) -->
+      <div class="grup-picker" id="seientsGrupPicker" style="display:none">
+        <label class="modal-label" for="seientsGrupSel">Grup</label>
+        <select class="modal-input" id="seientsGrupSel" onchange="canviaGrupSeients(this.value)" style="max-width:260px"></select>
+        <span class="grup-picker-hint" id="seientsGrupHint"></span>
+      </div>
+
+      <!-- Barra d'eines: crear taules a mida -->
+      <div class="seients-toolbar">
+        <span class="seients-toolbar-label">Nova fila:</span>
+        <div class="seients-creator">
+          <button class="seients-step" onclick="_seientsStep(-1)" title="Menys taules">−</button>
+          <span class="seients-num" id="seientsNum">2</span>
+          <button class="seients-step" onclick="_seientsStep(1)" title="Més taules">+</button>
+          <span class="seients-creator-label">taules</span>
+        </div>
+        <div class="seients-orient">
+          <button class="seients-orient-btn active" id="orientH" onclick="_seientsSetOrient('h')" title="Horitzontal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="14" height="14"><rect x="2" y="9" width="4" height="6" rx="1"/><rect x="7" y="9" width="4" height="6" rx="1"/><rect x="12" y="9" width="4" height="6" rx="1"/><rect x="17" y="9" width="4" height="6" rx="1"/></svg>
+            Horitzontal
+          </button>
+          <button class="seients-orient-btn" id="orientV" onclick="_seientsSetOrient('v')" title="Vertical">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="14" height="14"><rect x="9" y="2" width="6" height="4" rx="1"/><rect x="9" y="7" width="6" height="4" rx="1"/><rect x="9" y="12" width="6" height="4" rx="1"/><rect x="9" y="17" width="6" height="4" rx="1"/></svg>
+            Vertical
+          </button>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="seientsAddRow()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Afegir al taulell
+        </button>
+        <div class="seients-toolbar-sep"></div>
+        <span class="seients-count" id="seientsCount"></span>
+      </div>
+      <p class="seients-hint">💡 Arrossega les files pel taulell per col·locar-les on vulguis (grups de 4 = dues files de 2 juntes, forma d'U, zig-zag…). Arrossega els alumnes per asseure'ls.</p>
+
+      <!-- Marcadors de l'aula: taula del mestre, porta, finestres -->
+      <div class="seients-toolbar">
+        <span class="seients-toolbar-label">Marcadors de l'aula:</span>
+        <button class="btn btn-ghost btn-sm" onclick="seientsAddMarker('mestre')" id="mkMestreBtn" title="Col·loca la taula del mestre">👩‍🏫 Taula del mestre</button>
+        <button class="btn btn-ghost btn-sm" onclick="seientsAddMarker('porta')" id="mkPortaBtn" title="Col·loca la porta">🚪 Porta</button>
+        <button class="btn btn-ghost btn-sm" onclick="seientsAddMarker('finestra')" id="mkFinestraBtn" title="Col·loca les finestres">🪟 Finestres</button>
+        <div class="seients-toolbar-sep"></div>
+        <span class="modal-hint" style="margin:0">Arrossega'ls al plànol. Es tenen en compte al repartir.</span>
+      </div>
+
+      <!-- Àrea de l'aula -->
+      <div class="seients-layout">
+        <div class="seients-board" id="seientsBoard">
+          <div class="seients-pissarra">PISSARRA</div>
+          <div class="seients-canvas" id="seientsCanvas">
+            <div class="seients-empty" id="seientsEmpty">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" width="42" height="42"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>
+              <p>Crea files amb els botons de dalt i col·loca-les on vulguis</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Alumnes pendents d'asseure -->
+        <div class="seients-pool">
+          <div class="seients-pool-title">Alumnes sense lloc <span id="seientsPoolCount"></span></div>
+          <!-- Amb el dit no es pot arrossegar: es toca el nen i despres el lloc.
+               Aquest rètol diu a qui s'ha triat i com desfer-ho. -->
+          <div class="seients-tria-hint" id="seientsTriaHint" role="status" aria-live="polite" style="display:none"></div>
+          <div class="seients-pool-list" id="seientsPool"></div>
+        </div>
+      </div>
+
+      <!-- Els plànols que ha desat, per dia -->
+      <div class="seients-desats-bloc">
+        <div class="seients-desats-cap">Plànols desats <span id="seientsDesatsCount" class="seients-desats-count"></span></div>
+        <p class="modal-hint" style="margin:0 0 4px">Cada «Desar distribució» es guarda aquí amb la data. Esborrar-ne un <strong>descompta les parelles que havia registrat</strong>, perquè «Repartir alumnes» torni a comptar bé.</p>
+        <div id="seientsDesats"></div>
+      </div>
+    </div>
+
+    <!-- PÀGINA: PERFIL -->
+    <div class="page-content page-hidden" id="page-perfil">
+      <div class="perfil-page">
+        <div class="perfil-hero">
+          <div class="perfil-avatar-big" id="perfilAvatarBig">M</div>
+          <div>
+            <h1 class="hero-title" style="margin:0">El meu perfil</h1>
+            <p class="hero-desc" style="margin:2px 0 0">Configura el teu nom i les classes que fas.</p>
+          </div>
+        </div>
+
+        <!-- Nom -->
+        <div class="perfil-card">
+          <div class="perfil-card-title">Nom del mestre</div>
+          <input class="modal-input" id="perfilNom" placeholder="El teu nom" oninput="_perfilUpdateAvatar()" style="margin-bottom:8px" required aria-required="true" aria-label="El teu nom" maxlength="40">
+          <input class="modal-input" id="perfilCognom" placeholder="El teu cognom" oninput="_perfilUpdateAvatar()" required aria-required="true" aria-label="El teu cognom" maxlength="60">
+          <div class="modal-hint" style="margin-top:6px">Tots dos, si us plau: hi ha mestres que es diuen igual de nom.</div>
+        </div>
+
+        <!-- Cursos on fa classe (NOMÉS a qui no té tutoria: especialistes i direcció) -->
+        <div class="perfil-card" id="perfilCardGrups" style="display:none">
+          <div class="perfil-card-title">A quins cursos fas classe?</div>
+          <p class="modal-hint" style="margin:0 0 12px">Afegeix el curs (1r, 2n…) i marca-hi les assignatures que hi fas. A cada assignatura, digues on la fas: A, B o C, i pots marcar-ne més d'una. Si va per desdoblament, hi sortiran també els grups.</p>
+          <div id="perfilGrupsEspecialista"></div>
+        </div>
+
+        <!-- Tutoria -->
+        <div class="perfil-card" id="perfilCardTutoria">
+          <div class="perfil-card-title">De quin grup ets tutor/a?</div>
+          <div id="perfilTutorSel"></div>
+          <div class="modal-hint" style="margin-top:6px">Tria el curs i després la línia. Serà el teu grup principal.</div>
+        </div>
+
+        <!-- Assignatures de la teva tutoria -->
+        <div class="perfil-card" id="perfilCardTutoriaAssigs">
+          <div class="perfil-card-title">Assignatures de la teva tutoria</div>
+          <p class="modal-hint" style="margin:0 0 12px">Marca les assignatures que fas als teus tutoritzats.</p>
+          <div id="perfilGrupsAssigs"></div>
+        </div>
+
+        <!-- Altres cursos on fas classe -->
+        <div class="perfil-card" id="perfilCardAltres">
+          <div class="perfil-card-title" id="perfilCardAltresTitol">Altres cursos on fas classe</div>
+          <p class="modal-hint" style="margin:0 0 12px" id="perfilCardAltresHint">Afegeix un curs i marca les assignatures que hi fas. Per cada una, tria el teu grup (o la classe). El Tallers és rotatori; la resta, grup fix tot el curs.</p>
+          <div id="perfilAltresCursos"></div>
+        </div>
+
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="btn btn-primary" onclick="perfilSave()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            Desar perfil
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PÀGINA: CONVOCAR REUNIONS -->
+    <div class="page-content page-hidden" id="page-reunions">
+      <div class="page-inner">
+        <div class="horari-header">
+          <div>
+            <h1 class="hero-title" style="margin:0">Convocar reunions</h1>
+            <p class="hero-tagline" style="margin:4px 0 0">Marca quan tens lliure, envia l'enllaç i cadascú tria la seva hora.</p>
+          </div>
+          <div class="horari-header-actions">
+            <button class="btn btn-primary btn-sm" onclick="obreReuNou()">+ Nou calendari</button>
+          </div>
+        </div>
+        <div id="reunionsCont"></div>
+      </div>
+    </div>
+
+    <!-- PÀGINA: GENERADOR DE COMENTARIS -->
+    <div class="page-content page-hidden" id="page-comentaris">
+      <div class="coment-page">
+
+        <!-- Capçalera compacta -->
+        <div class="coment-header">
+          <div>
+            <h1 class="hero-title" style="margin:0">Generador de comentaris</h1>
+            <p class="hero-desc" style="margin:2px 0 0">Omple la rúbrica i genera el comentari de l'informe.</p>
+          </div>
+          <div class="coment-header-actions">
+            <button class="btn btn-primary" id="comentGenBtn" onclick="generarComentari()" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              Generar comentari
+            </button>
+            <button class="btn btn-ghost btn-sm" onclick="resetComentRubrica()" title="Torna a agafar el que tens marcat a Assoliments">Reiniciar</button>
+          </div>
+        </div>
+
+        <!-- Controls: assignatura + alumne en una sola fila -->
+        <div class="coment-controls">
+          <div class="coment-control-field">
+            <label class="modal-label">Assignatura</label>
+            <!-- Els botons d'assignatura es generen dinàmicament des del perfil a initComentaris() -->
+            <div class="trim-sel-row" style="flex-wrap:wrap;gap:6px" id="comentAssigSelector"></div>
+            <!-- Tallers i els desdoblaments: de quin grup són els comentaris
+                 (en Pol, 22/11/2026). Es pinta des de _comentCarregaAlumnesFer. -->
+            <div id="comentDesdobBar" class="desdob-bar-wrap" style="margin-top:8px;"></div>
+          </div>
+          <div class="coment-control-field">
+            <label class="modal-label">Alumne</label>
+            <select class="modal-input" id="comentAlumneSelect" onchange="onComentAlumneChange()" aria-label="Alumne per a qui vols el comentari">
+              <option value="">— Selecciona un alumne —</option>
+            </select>
+          </div>
+          <!-- De quin trimestre és el comentari. Abans no es demanava enlloc,
+               i el text deia igualment «en aquest trimestre» amb la nota
+               mitjana dels tres barrejada (auditoria 6/9/2026). -->
+          <div class="coment-control-field">
+            <label class="modal-label">Trimestre</label>
+            <div class="trim-sel-row" id="comentTrimSelector">
+              <button class="trim-sel-btn" data-trim="1" onclick="selectComentTrim(1,this)">1r</button>
+              <button class="trim-sel-btn" data-trim="2" onclick="selectComentTrim(2,this)">2n</button>
+              <button class="trim-sel-btn" data-trim="3" onclick="selectComentTrim(3,this)">3r</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- El comentari que l'alumne triat ja té desat (v385). Es pinta des
+             de `_comentPintaDesat`; amagat si no en té. -->
+        <div class="coment-desat-caixa" id="comentDesatCaixa" hidden></div>
+
+        <!-- Els apunts d'activitats i les observacions d'aquest alumne.
+             En Pol, 12/11/2026: no n'hi ha prou amb dir quants n'hi ha; ha de
+             poder VEURE'LS i triar un per un quins entren al comentari. -->
+        <div class="coment-apunts" id="comentApuntsRow">
+          <div class="coment-apunts-cap">
+            <label class="coment-apunts-master">
+              <input type="checkbox" id="comentUsarApunts" onchange="comentToggleApunts(this.checked)">
+              <span>
+                <strong>Tenir en compte els meus apunts i les observacions d'aquest alumne</strong>
+                <span class="coment-apunts-info" id="comentApuntsInfo"></span>
+              </span>
+            </label>
+            <button class="btn btn-ghost btn-sm coment-apunts-veure" id="comentApuntsVeure"
+              onclick="comentApuntsVeure()" aria-expanded="false" aria-controls="comentApuntsLlista">Veure'ls i triar-los</button>
+          </div>
+          <div class="coment-apunts-llista" id="comentApuntsLlista" hidden></div>
+        </div>
+
+        <!-- Llegenda de nivells -->
+        <div class="coment-legenda">
+          <span class="leg-parell"><span class="coment-niv-btn badge-mba">MBA</span> Molt ben assolit</span>
+          <span class="leg-parell"><span class="coment-niv-btn badge-ass">AS</span> Assolit</span>
+          <span class="leg-parell"><span class="coment-niv-btn badge-aaj">AAJ</span> Assolit amb ajuda</span>
+          <span class="leg-parell"><span class="coment-niv-btn badge-nass">NA</span> No assolit</span>
+          <span class="nomes-ratoli" style="margin-left:auto;color:var(--text-muted);font-size:12px">💡 Passa el ratolí per sobre d'un nivell per veure què vol dir</span>
+        </div>
+
+        <!-- Rúbrica -->
+        <div id="comentRubrica">
+          <p class="fitxa-empty-field">Selecciona assignatura i alumne.</p>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- MODAL: Confirmar el Reiniciar del generador.
+         Abans reiniciava al moment: un clic sense voler i el que havia
+         marcat a la pantalla marxava sense dir res (demanat per en Pol,
+         12/11/2026). -->
+    <div class="modal-overlay" id="comentResetOverlay" onclick="if(event.target===this)tancaComentReset()">
+      <div class="modal" style="width:min(480px, calc(100vw - 32px))">
+        <div class="modal-header">
+          <div>
+            <div class="modal-header-title">Reiniciar aquesta pantalla</div>
+            <div class="modal-header-sub">Torna a agafar el que tens marcat a Assoliments</div>
+          </div>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="tancaComentReset()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="modal-body">
+          <div class="callout-app warn" style="margin:0 0 12px">
+            <strong>El que hagis canviat aquí i no estigui a Assoliments es perdrà.</strong>
+            No es pot desfer.
+          </div>
+          <p id="comentResetQue" style="margin:0 0 10px"></p>
+          <p style="margin:0;font-size:13px;color:var(--text-muted);line-height:1.55">
+            A <strong>Assoliments</strong> no s'hi esborra res: tot el que hi tens marcat es queda
+            com està. Això només torna a portar-ho aquí, per a aquest alumne, aquesta assignatura
+            i aquest trimestre. El comentari que ja hagis generat tampoc no es toca.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" onclick="tancaComentReset()">Deixar-ho com està</button>
+          <button class="btn btn-primary" id="comentResetOk" onclick="comentResetConfirma()">Sí, reiniciar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Resultat del comentari -->
+    <div class="modal-overlay" id="comentResultOverlay">
+      <div class="modal coment-result-modal">
+        <div class="modal-header">
+          <h2 class="modal-title" id="comentResultTitle">Comentari generat</h2>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closeComentResult()">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="coment-text-box" id="comentTextBox" contenteditable="true" oninput="_comentRetocat()"></div>
+          <!-- Si està desat, i on (v385: els comentaris es desen sols a la
+               pestanya «Comentaris» del full). Veure `_comentPintaEstatDesat`. -->
+          <p class="coment-desat-estat" id="comentDesatEstat"></p>
+          <p style="font-size:11px;color:var(--text-muted);margin-top:8px;line-height:1.5" id="comentResultConsell"></p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" onclick="closeComentResult()">Tancar</button>
+          <button class="btn btn-ghost" onclick="regenerarComentari()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>
+            Regenerar
+          </button>
+          <button class="btn btn-primary" onclick="copiarComentari()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            Copiar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PÀGINA: GENERADOR DE GRUPS -->
+    <div class="page-content page-hidden" id="page-grups">
+      <div class="grups-layout">
+
+        <!-- Configuració (esquerra) -->
+        <div class="grups-config">
+          <h2 class="grups-title">Generador de grups</h2>
+
+          <div class="grups-config-card" style="margin-bottom:14px">
+            <div class="modal-field">
+              <div class="modal-label">Amb quins alumnes</div>
+              <select class="modal-input" id="grupsAssigSelector" onchange="grupsCanviaAssig()" aria-label="Amb quins alumnes"></select>
+              <div class="modal-hint" id="grupsAssigHint"></div>
+              <div id="grupsDesdobBar" class="desdob-bar-wrap"></div>
+            </div>
+          </div>
+
+          <div class="grups-config-card">
+            <div class="modal-field">
+              <div class="modal-label">Com els compto</div>
+              <div class="grups-tipus-sel">
+                <button type="button" class="grups-mode-btn active" data-mode="mida" onclick="grupsSetMode('mida', this)">
+                  <span class="grups-tipus-nom">Alumnes per grup</span>
+                  <span class="grups-tipus-desc">«Grups de 4»</span>
+                </button>
+                <button type="button" class="grups-mode-btn" data-mode="quants" onclick="grupsSetMode('quants', this)">
+                  <span class="grups-tipus-nom">Nombre de grups</span>
+                  <span class="grups-tipus-desc">«5 grups»</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="modal-field" style="margin-top:16px">
+              <div class="modal-label" id="grupsNumLabel">Alumnes per grup</div>
+              <div class="grups-num-row">
+                <button class="grups-num-btn" id="grupsNumMenys" aria-label="Un alumne menys per grup" onclick="grupsChangeNum(-1)">−</button>
+                <span class="grups-num-val" id="grupsNumVal">3</span>
+                <button class="grups-num-btn" id="grupsNumMes" aria-label="Un alumne més per grup" onclick="grupsChangeNum(1)">+</button>
+              </div>
+              <div class="modal-hint" id="grupsHint"></div>
+            </div>
+
+            <div class="modal-field" style="margin-top:16px">
+              <div class="modal-label">Tipus de grups</div>
+              <div class="grups-tipus-sel">
+                <button type="button" class="grups-tipus-btn active" data-tipus="homo" onclick="grupsSetTipus('homo', this)">
+                  <span class="grups-tipus-nom">Homogenis</span>
+                  <span class="grups-tipus-desc">Aleatori, sense nivells</span>
+                </button>
+                <button type="button" class="grups-tipus-btn" data-tipus="hetero" onclick="grupsSetTipus('hetero', this)">
+                  <span class="grups-tipus-nom">Heterogenis</span>
+                  <span class="grups-tipus-desc">Equilibrats per nivell</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="modal-field" style="margin-top:16px">
+              <div class="modal-label">Qui hi és avui</div>
+              <div id="grupsFora" class="grups-qui-list"></div>
+              <div class="modal-hint" id="grupsForaHint"></div>
+              <div class="modal-hint">Clica un nom per treure'l del repartiment (si avui no ha vingut). Torna-hi a clicar per posar-l'hi.</div>
+            </div>
+
+            <div class="modal-field" style="margin-top:16px">
+              <div class="modal-label">Condicions (opcional)</div>
+              <div id="grupsCondicions" class="grups-condicions-list"></div>
+              <button class="btn btn-ghost btn-sm" style="margin-top:8px" onclick="afegirCondicio()">+ Afegir condició</button>
+              <div class="modal-hint">Ex: «L'Aina i en Bruno no poden anar junts»</div>
+            </div>
+
+            <div style="margin-top:20px;display:flex;gap:10px">
+              <button class="btn btn-primary" onclick="generarGrups()" style="flex:1">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 .49-3.54"/></svg>
+                Generar grups
+              </button>
+              <button class="btn btn-ghost" onclick="generarGrups()" title="Regenerar (aleatòri nou)">↺</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resultat (dreta) -->
+        <div class="grups-result">
+          <div id="grupsResultat" class="grups-resultat-wrap">
+            <div class="tasques-empty">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" width="40" height="40"><circle cx="9" cy="7" r="3"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><circle cx="17" cy="7" r="3"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>
+              <p>Configura els paràmetres i clica <strong>Generar grups</strong></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PÀGINA: ASSOLIMENTS -->
+    <div class="page-content page-hidden" id="page-assoliments">
+
+      <!-- Capçalera amb selectors -->
+      <div class="assim-header">
+        <div>
+          <h1 class="hero-title" style="margin-bottom:4px">Assoliments</h1>
+          <p class="hero-desc" style="margin:0">Avaluació dels objectius per assignatura i trimestre</p>
+        </div>
+        <div class="assim-selectors">
+          <div class="assim-sel-group">
+            <label class="assim-sel-label">Trimestre</label>
+            <div class="trim-sel-row" id="assimTrimSelector">
+              <button class="trim-sel-btn active" data-trim="1" onclick="selectAssimTrim(1,this)">1r Trim.</button>
+              <button class="trim-sel-btn" data-trim="2" onclick="selectAssimTrim(2,this)">2n Trim.</button>
+              <button class="trim-sel-btn" data-trim="3" onclick="selectAssimTrim(3,this)">3r Trim.</button>
+            </div>
+          </div>
+          <div class="assim-sel-group">
+            <label class="assim-sel-label">Assignatura</label>
+            <div class="trim-sel-row" id="assimMateriaSelector"></div>
+            <div id="assimDesdobBar" class="desdob-bar-wrap"></div>
+            <!-- Quin dels tallers fa ella: els objectius de Tallers venen per
+                 blocs i només n'avalua un. Surt sol quan n'hi ha més d'un.
+                 Veure `_renderAssimBlocBar` a js/app.js. -->
+            <div id="assimBlocBar" class="desdob-bar-wrap"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cos principal: taula d'avaluació -->
+      <div class="assim-layout assim-layout-single">
+        <div class="assim-main">
+          <div class="assim-objectius-header">
+            <span class="assim-objectius-count" id="assimObjCount">0 objectius</span>
+            <div class="assim-objectius-accions">
+              <button class="btn btn-ghost btn-sm" onclick="syncAssimToSheets()" title="Es sincronitza sol; clica per forçar ara">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                Actualitzar full
+              </button>
+              <button class="btn btn-ghost btn-sm" onclick="openAssimObj(null)">+ Afegir objectiu</button>
+              <!-- Des que els objectius els publica direcció, la mestra no els
+                   pot arreglar ella: aquest botó és com avisa que un està
+                   malament. Veure `enviaErrorAssoliments` al Code.gs. -->
+              <button class="btn btn-ghost btn-sm" onclick="openAssimError()" title="Avisar que hi ha algun objectiu malament">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13" stroke-linecap="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                Avís d'error
+              </button>
+            </div>
+          </div>
+          <!-- Els quatre nivells. Són els mateixos del generador de
+               comentaris. Des de la v378 cada casella porta els quatre
+               botons: es toca el que toca, i tornar-lo a tocar el treu.
+               Cada parell (sigla + nom) va junt perquè al mòbil no es parteixi. -->
+          <div class="coment-legenda assim-legenda">
+            <span class="leg-parell"><span class="coment-niv-btn badge-mba">MBA</span> Molt ben assolit</span>
+            <span class="leg-parell"><span class="coment-niv-btn badge-ass">AS</span> Assolit</span>
+            <span class="leg-parell"><span class="coment-niv-btn badge-aaj">AAJ</span> Assolit amb ajuda</span>
+            <span class="leg-parell"><span class="coment-niv-btn badge-nass">NA</span> No assolit</span>
+            <span class="assim-leg-pista">💡 Toca el nivell de cada alumne. Si tornes a tocar el que hi ha, es buida.</span>
+          </div>
+          <div id="assimTableWrap" class="assim-table-wrap">
+            <p class="home-empty-hint">Selecciona una assignatura i un trimestre per avaluar.</p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- PAGE: Notes i post-its -->
+    <!-- ===== Rúbriques d'avaluació (eina apagada de sèrie) ===== -->
+    <div class="page-content page-hidden" id="page-rubaval">
+      <div class="page-inner">
+        <div class="postits-header">
+          <div>
+            <h1 class="hero-title" style="margin:0">Rúbriques d'avaluació</h1>
+            <p class="hero-tagline" style="margin:4px 0 0">Els teus criteris, amb el pes que vulguis. La nota va al registre.</p>
+          </div>
+          <button class="btn btn-primary" onclick="rubavalNova()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M12 5v14M5 12h14"/></svg>
+            Nova rúbrica
+          </button>
+        </div>
+        <div class="rubaval-picker" id="rubavalPicker"></div>
+        <div id="rubavalLlista"></div>
+        <div id="rubavalAvalua" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- PÀGINA: ANÀLISI DEL CURS (eina opcional, veure js/analisi.js) -->
+    <div class="page-content page-hidden" id="page-analisi">
+      <div class="page-inner an-pagina">
+        <h1 class="hero-title" style="margin:0">Anàlisi del curs</h1>
+        <p class="hero-tagline" style="margin:4px 0 16px">Com va la classe, en gràfics: qui aprova, qui no, què costa més i qui cal mirar.</p>
+        <div id="anControls" class="an-controls"></div>
+        <div id="anCos" class="an-cos"></div>
+      </div>
+    </div>
+
+    <!-- PÀGINA: ENTREVISTES (eina opcional, veure js/preparaentrevistes.js) -->
+    <div class="page-content page-hidden" id="page-entrevistes">
+      <div class="page-inner pe-pagina">
+        <h1 class="hero-title" style="margin:0">Entrevistes</h1>
+        <p class="hero-tagline" style="margin:4px 0 16px">Prepara-les, apunta el que es parla i en surt el text per entrar-les a ClickEdu.</p>
+        <div id="peLlistaCap"></div>
+        <div id="peLlista"></div>
+      </div>
+    </div>
+
+    <!-- PÀGINA: TEMPORITZADOR (eina opcional, veure js/temporitzador.js) -->
+    <div class="page-content page-hidden" id="page-temporitzador">
+      <div class="temp-wrap">
+        <div class="temp-cap">
+          <div>
+            <h1 class="hero-title" style="margin:0">Temporitzador</h1>
+            <p class="hero-tagline" style="margin:4px 0 0">«Cinc minuts i recollim.» Projecta'l i que tothom el vegi.</p>
+          </div>
+          <div class="temp-cap-botons">
+            <button class="btn btn-ghost btn-sm" id="tempRellotgeBtn" onclick="tempRellotge()" aria-pressed="true">Amagar el rellotge</button>
+            <button class="btn btn-ghost btn-sm" id="tempHoraBtn" onclick="tempHoraText()" aria-pressed="true" title="L'hora escrita sota el rellotge">Amagar l'hora escrita</button>
+            <button class="btn btn-ghost btn-sm" onclick="tempProvaSo()" title="Fa sonar l'alarma del final, per comprovar el volum">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+              Provar el so
+            </button>
+            <button class="btn btn-ghost btn-sm" onclick="tempPantallaCompleta()" title="Omple la pantalla, per projectar-lo">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+              Pantalla completa
+            </button>
+          </div>
+        </div>
+
+        <div class="temp-taulell">
+          <!-- El rellotge de broques. El dibuixa js/temporitzador.js. -->
+          <div class="temp-rellotge" id="tempRellotge"></div>
+
+          <div class="temp-dreta">
+            <div class="temp-rapids" id="tempRapids"></div>
+            <div class="temp-llista" id="tempLlista"></div>
+            <!-- Només surt si algun compta i el navegador encara no deixa sonar
+                 (l'app s'ha obert de nou i no s'ha tocat res). -->
+            <p class="temp-avis-so" id="tempAvisSo" hidden>Toca la pantalla un cop perquè pugui sonar quan s'acabi el temps.</p>
+          </div>
+        </div>
+
+        <p class="modal-hint temp-peu">Pots tenir-ne uns quants alhora i posar-los nom. Mentre algun compta, la pantalla no s'apaga, i si vas a un altre apartat el compte segueix igual.</p>
+      </div>
+    </div>
+
+    <!-- PÀGINA: AULES LLIURES (eina opcional, veure js/aules.js) -->
+    <!-- PÀGINA: LA MEVA LLIBRETA (eina opcional, veure js/llibreta.js) -->
+    <div class="page-content page-hidden" id="page-llibreta">
+      <div class="page-inner">
+        <h1 class="hero-title" style="margin:0">La meva llibreta</h1>
+        <p class="hero-tagline" style="margin:4px 0 16px">El que no vols oblidar, apuntat per dies i sempre a mà.</p>
+
+        <!-- El quadre d'escriure, sempre obert: una llibreta s'obre i
+             s'escriu, no s'hi clica «nou» primer. -->
+        <div class="llib-escriu">
+          <textarea id="llibretaNova" class="llib-area" rows="3" maxlength="4000"
+            placeholder="Reunió de cicle&#10;- 3r A marxa el 14&#10;- nosaltres el 28&#10;- demanar el bus abans de Nadal"
+            oninput="llibretaCreix(this)" aria-label="Què vols apuntar"></textarea>
+          <div class="llib-escriu-peu">
+            <label class="llib-camp">Dia
+              <input type="date" id="llibretaNovaData" aria-label="Dia de l'anotació">
+            </label>
+            <label class="llib-camp llib-camp-ample">Etiquetes <span class="llib-opc">(opcional)</span>
+              <input type="text" id="llibretaNovaEtiq" maxlength="80" placeholder="reunió, sortides"
+                     onkeydown="if(event.key==='Enter'){event.preventDefault();llibretaNova();}"
+                     aria-label="Etiquetes, separades per comes">
+            </label>
+            <button class="btn btn-primary" type="button" onclick="llibretaNova()">Apuntar</button>
+          </div>
+        </div>
+
+        <div class="llib-barra">
+          <input type="search" id="llibretaCercador" class="llib-cerca" placeholder="Cercar a la llibreta…"
+                 oninput="llibretaCerca(this.value)" aria-label="Cercar a la llibreta">
+        </div>
+        <div class="llib-etiquetes" id="llibretaEtiquetes" style="display:none"></div>
+
+        <div id="llibretaLlista"></div>
+      </div>
+    </div>
+
+    <div class="page-content page-hidden" id="page-aules">
+      <div class="page-inner">
+        <h1 class="hero-title" style="margin:0">Aules lliures</h1>
+        <p class="hero-tagline" style="margin:4px 0 16px">Quines aules auxiliars són buides, i fins a quina hora.</p>
+
+        <div class="aules-cerca">
+          <div class="aules-quan" role="group" aria-label="Quan ho vols mirar">
+            <button type="button" class="aules-tab actiu" id="aulesTabAra" aria-pressed="true" onclick="aulesQuan('ara')">Ara mateix</button>
+            <button type="button" class="aules-tab" id="aulesTabTria" aria-pressed="false" onclick="aulesQuan('tria')">Un altre dia i hora</button>
+          </div>
+          <div class="aules-tria" id="aulesTria" style="display:none">
+            <label class="aules-camp">Dia
+              <select id="aulesDia"></select>
+            </label>
+            <!-- L'hora s'escriu: pot interessar-ne una que no sigui l'inici
+                 de cap classe (en Pol, 17/10/2026). Els botonets de sota
+                 són les hores de classe, per no haver-les d'escriure. -->
+            <label class="aules-camp">Hora
+              <input type="time" id="aulesHora" step="300" onkeydown="if(event.key==='Enter'){event.preventDefault();aulesCerca();}">
+            </label>
+          </div>
+          <div class="aules-rapides" id="aulesRapides" style="display:none"></div>
+          <button class="btn btn-primary" type="button" id="aulesBuscar" onclick="aulesCerca()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="17" height="17"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            Cercar
+          </button>
+        </div>
+
+        <div id="aulesResultat"></div>
+      </div>
+    </div>
+
+    <!-- PÀGINA: EINES (una targeta per eina). Les targetes es pinten a
+         `renderEines()`: surten dels botons del desplegable, i així una eina
+         nova hi apareix sola i les que la mestra no té no hi surten. -->
+    <div class="page-content page-hidden" id="page-eines">
+      <div class="page-inner">
+        <h1 class="hero-title" style="margin:0">Eines</h1>
+        <p class="hero-tagline" style="margin:4px 0 16px">Tria què vols fer: cada targeta obre la seva eina.</p>
+        <div class="eines-graella" id="einesGraella"></div>
+      </div>
+    </div>
+
+    <div class="page-content page-hidden" id="page-postits">
+      <div class="page-inner">
+        <div class="postits-header">
+          <div>
+            <h1 class="hero-title" style="margin:0">Notes i post-its</h1>
+            <p class="hero-tagline" style="margin:4px 0 0">Apunta idees ràpid. Es guarden soles.</p>
+          </div>
+          <button class="btn btn-primary" onclick="postitNou()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M12 5v14M5 12h14"/></svg>
+            Nou post-it
+          </button>
+        </div>
+        <!-- Amb el dit no es pot arrossegar: es toca la nota i despres on la vols. -->
+        <div class="seients-tria-hint" id="postitTriaHint" role="status" aria-live="polite" style="display:none"></div>
+        <div class="postits-board" id="postitsBoard"></div>
+      </div>
+    </div>
+
+    <!-- MODAL: nou/editar post-it -->
+    <div class="modal-overlay" id="postitOverlay" onclick="if(event.target===this)closePostitModal()">
+      <div class="modal" style="max-width:460px">
+        <div class="modal-header">
+          <div class="modal-header-title" id="postitModalTitol">Nou post-it</div>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closePostitModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="modal-body">
+          <div class="modal-field">
+            <div class="modal-label">Títol (opcional)</div>
+            <input class="modal-input" id="postitTitol" type="text" placeholder="Ex: Trucar a la mare de la Júlia" maxlength="80" aria-label="Títol (opcional)">
+          </div>
+          <div class="modal-field">
+            <div class="modal-label">Nota</div>
+            <textarea class="modal-textarea" id="postitText" rows="5" placeholder="Escriu la teva idea o recordatori…" aria-label="Nota"></textarea>
+          </div>
+          <div class="modal-field">
+            <div class="modal-label">Llista (opcional)</div>
+            <div id="postitItemsEdit" class="pt-items-edit"></div>
+            <input class="modal-input" id="postitItemNou" type="text" maxlength="120"
+                   placeholder="Escriu una cosa i prem Enter"
+                   onkeydown="if(event.key==='Enter'){event.preventDefault();_postitAfegeixItem();}" aria-label="Nova línia de la llista">
+            <div class="modal-hint">Per a coses a fer, idees… Cada línia es podrà marcar des del taulell, sense obrir la nota.</div>
+          </div>
+          <div class="modal-field">
+            <div class="modal-label">Color</div>
+            <div class="postit-color-sel" id="postitColorSel"></div>
+          </div>
+          <div class="modal-field">
+            <div class="modal-label">Recordatori (opcional)</div>
+            <input class="modal-input" id="postitData" type="date" aria-label="Recordatori (opcional)">
+            <div class="modal-hint">Si hi poses una data, t'avisarà aquell dia.</div>
+          </div>
+          <div class="modal-field">
+            <label class="pi-am-check" style="cursor:pointer">
+              <input type="checkbox" id="postitImportant">
+              <span><strong>Marcar com a important</strong> — es fixa a dalt de tot</span>
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" onclick="closePostitModal()">Cancel·lar</button>
+          <button class="btn btn-primary" onclick="postitDesar()">Desar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: editar una anotació de la llibreta -->
+    <div class="modal-overlay" id="llibretaEdOverlay" onclick="if(event.target===this)llibretaTancaEdicio()">
+      <div class="modal" style="max-width:520px">
+        <div class="modal-header">
+          <div class="modal-header-title">Editar l'anotació</div>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="llibretaTancaEdicio()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="modal-body">
+          <div class="modal-field">
+            <div class="modal-label">Què hi diu</div>
+            <textarea class="modal-textarea llib-area" id="llibEdText" rows="6" maxlength="4000"
+              oninput="llibretaCreix(this)" aria-label="Text de l'anotació"></textarea>
+          </div>
+          <div class="modal-field">
+            <div class="modal-label">Dia</div>
+            <input class="modal-input" type="date" id="llibEdData" aria-label="Dia de l'anotació">
+          </div>
+          <div class="modal-field">
+            <div class="modal-label">Etiquetes (opcional)</div>
+            <input class="modal-input" type="text" id="llibEdEtiq" maxlength="80" placeholder="reunió, sortides" aria-label="Etiquetes">
+            <div class="modal-hint">Separades per comes. Serveixen per filtrar; no cal posar-n'hi.</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" onclick="llibretaTancaEdicio()">Cancel·lar</button>
+          <button class="btn btn-primary" onclick="llibretaDesaEdicio()">Desar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: nou/editar objectiu -->
+    <div class="modal-overlay" id="assimObjOverlay" onclick="if(event.target===this)closeAssimObj()">
+      <div class="modal" style="max-width:520px">
+        <div class="modal-header">
+          <div><div class="modal-header-title" id="assimObjTitle">Nou objectiu</div><div class="modal-header-sub" id="assimObjSub"></div></div>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closeAssimObj()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="modal-field">
+            <div class="modal-label">Nom curt <span style="color:var(--text-muted);font-weight:400">(paraules en negreta que apareixeran a la capçalera)</span></div>
+            <input class="modal-input" id="assimObjNom" type="text" placeholder="Ex: Monedes i bitllets" aria-label="Nom curt">
+          </div>
+          <div class="modal-field">
+            <div class="modal-label">Descripció completa <span style="color:var(--text-muted);font-weight:400">(opcional, visible al botó ⓘ)</span></div>
+            <textarea class="modal-textarea" id="assimObjText" rows="3"
+              placeholder="Ex: Reconèixer i utilitzar adequadament les monedes i bitllets d'euros per comptar diners i escollir la quantitat correcta en situacions senzilles de compra." aria-label="Text de l objectiu"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" id="assimObjDelBtn" onclick="deleteAssimObj()" style="display:none">Eliminar</button>
+          <button class="btn btn-secondary" onclick="closeAssimObj()">Cancel·lar</button>
+          <button class="btn btn-primary" onclick="saveAssimObj()">Guardar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- AVÍS D'ERROR ALS ASSOLIMENTS
+         Els objectius els publica direcció i la mestra no els pot corregir:
+         per això té on dir què veu malament. Arriba per correu amb el curs,
+         el trimestre i l'assignatura a dins. Veure `enviaErrorAssoliments`. -->
+    <div class="modal-overlay" id="assimErrorOverlay" onclick="if(event.target===this)closeAssimError()">
+      <div class="modal" style="max-width:520px">
+        <div class="modal-header">
+          <div><div class="modal-header-title">Avís d'error</div><div class="modal-header-sub" id="assimErrorSub"></div></div>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closeAssimError()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-hint">Els objectius d'aquesta pantalla els publica direcció, i per això no els pots canviar tu. Si n'hi ha cap que estigui tallat a mitges, repetit, que no sigui d'aquesta assignatura o que hi falti, digues-ho aquí i s'arregla.</p>
+          <div class="modal-field">
+            <div class="modal-label">Què hi veus malament?</div>
+            <textarea class="modal-textarea" id="assimErrorText" rows="5"
+              placeholder="Ex: el tercer objectiu de Matemàtiques està tallat a mitja frase. O: hi falten els de Castellà."
+              aria-label="Què hi veus malament"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" onclick="closeAssimError()">Cancel·lar</button>
+          <button class="btn btn-primary" id="assimErrorEnvia" onclick="enviaAssimError()">Enviar-ho</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PÀGINA: PLANNING SETMANAL -->
+    <div class="page-content page-hidden" id="page-planning">
+      <!-- Capçalera setmana -->
+      <div class="plan-topbar">
+        <div class="plan-topbar-left">
+          <button class="btn btn-ghost btn-sm" aria-label="Setmana anterior" onclick="planningPrevWeek()">←</button>
+          <button class="btn btn-ghost btn-sm" onclick="planningThisWeek()">Avui</button>
+          <button class="btn btn-ghost btn-sm" aria-label="Setmana següent" onclick="planningNextWeek()">→</button>
+          <span class="plan-week-title" id="planWeekTitle"></span>
+        </div>
+        <div class="plan-topbar-right">
+          <button class="btn btn-secondary btn-sm" onclick="openPlanNoteWeek()">+ Nota setmana</button>
+          <button class="btn btn-secondary btn-sm" onclick="openPlanNoteDay()">+ Nota del dia</button>
+        </div>
+      </div>
+
+      <!-- Notes de la setmana (a dalt de tot) -->
+      <div class="plan-week-notes" id="planWeekNotes" style="display:none"></div>
+
+      <!-- Graella -->
+      <div class="plan-grid-wrap">
+        <table class="plan-table" id="planTable">
+          <!-- generada per JS -->
+        </table>
+      </div>
+    </div>
+
+    <!-- MODAL: editar cel·la del planning -->
+    <div class="modal-overlay" id="planCellOverlay" onclick="if(event.target===this)closePlanCell()">
+      <div class="modal" style="max-width:460px">
+        <div class="modal-header">
+          <div>
+            <div class="modal-header-title" id="planCellTitle">Editar cel·la</div>
+            <div class="modal-header-sub" id="planCellSub"></div>
+          </div>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closePlanCell()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <!-- Tipus de cel·la -->
+          <div class="plan-cell-type-row">
+            <label class="plan-type-opt">
+              <input type="radio" name="planCellType" value="normal" checked onchange="updatePlanCellType(this.value)"> Normal
+            </label>
+            <label class="plan-type-opt">
+              <input type="radio" name="planCellType" value="festa" onchange="updatePlanCellType(this.value)"> 🔴 Festa / No lectiu
+            </label>
+            <label class="plan-type-opt">
+              <input type="radio" name="planCellType" value="especial" onchange="updatePlanCellType(this.value)"> 🟡 Activitat especial
+            </label>
+            <label class="plan-type-opt">
+              <input type="radio" name="planCellType" value="sortida" onchange="updatePlanCellType(this.value)"> 🟢 Sortida / Colònies
+            </label>
+          </div>
+
+          <!-- Camps normals -->
+          <div id="planNormalFields">
+            <div class="modal-field">
+              <div class="modal-label">Assignatura / Activitat</div>
+              <input class="modal-input" id="planCellAssig" type="text" placeholder="Ex: Matemàtiques" aria-label="Assignatura / Activitat">
+            </div>
+            <div class="modal-field">
+              <div class="modal-label">Subtext (descripció breu)</div>
+              <!-- ⚠ Era un <input>: amb l'Enter no s'hi podia fer una línia
+                   nova i només hi cabia una cosa. En Pol, 29/9/2026: «hi ha
+                   mestres que necessiten apuntar més d'una cosa». -->
+              <textarea class="modal-input plan-sub-textarea" id="planCellSub2" rows="2"
+                        placeholder="Ex: Prova unitat 3&#10;Portar el regle" maxlength="300"
+                        aria-label="Subtext (descripció breu). Pots fer Enter per escriure més d'una línia."></textarea>
+              <p class="modal-nota" style="margin:4px 0 0">Pots fer <strong>Enter</strong> per posar-hi més d'una línia.</p>
+            </div>
+            <div class="modal-field">
+              <div class="modal-label">⚠ Alerta (opcional)</div>
+              <input class="modal-input" id="planCellAlerta" type="text" placeholder="Ex: TEATRE ATLÀNTIDA 10h" aria-label="⚠ Alerta (opcional)">
+            </div>
+            <div class="modal-field">
+              <div class="modal-label">🔗 Enllaços (opcional)</div>
+              <div id="planCellLinks"></div>
+              <button class="btn btn-secondary btn-sm" type="button" id="planLinkAfegir" onclick="planLinkAfegeix()">+ Afegir un enllaç</button>
+              <div class="modal-hint">La programació, el document de la sessió, un vídeo… Posa-li un nom a cadascun per saber què és sense haver d'obrir-lo.</div>
+            </div>
+          </div>
+
+          <!-- Camp especial/festa/sortida -->
+          <div id="planSpecialFields" style="display:none">
+            <div class="modal-field">
+              <div class="modal-label">Nom de l'event</div>
+              <input class="modal-input" id="planCellEvent" type="text" placeholder="Ex: COLÒNIES, FESTA MAJOR…" aria-label="Nom de l'event">
+            </div>
+            <div class="modal-field">
+              <div class="modal-label">Nota addicional (opcional)</div>
+              <input class="modal-input" id="planCellEventSub" type="text" placeholder="Ex: Tornada dijous al vespre" aria-label="Nota addicional (opcional)">
+            </div>
+
+            <!-- Selector de durada -->
+            <div class="modal-field" style="margin-top:4px">
+              <div class="modal-label">Durada de l'activitat</div>
+              <div class="plan-durada-opts">
+                <label class="plan-durada-opt">
+                  <input type="radio" name="planCellDurada" value="1" checked onchange="updatePlanDurada(this.value)" aria-label="Durada de l'activitat">
+                  <span>Només aquesta franja</span>
+                </label>
+                <label class="plan-durada-opt">
+                  <input type="radio" name="planCellDurada" value="dia" onchange="updatePlanDurada(this.value)">
+                  <span>Tot el dia</span>
+                </label>
+                <label class="plan-durada-opt">
+                  <input type="radio" name="planCellDurada" value="custom" onchange="updatePlanDurada(this.value)">
+                  <span>Franges personalitzades</span>
+                </label>
+              </div>
+              <div id="planDuradaCustom" style="display:none;margin-top:8px;display:none">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <span style="font-size:13px;color:var(--text-muted)">Ocupa</span>
+                  <button type="button" class="plan-durada-num-btn" aria-label="Una franja menys" onclick="changePlanDuradaN(-1)">−</button>
+                  <span id="planDuradaN" style="font-size:15px;font-weight:700;min-width:20px;text-align:center">2</span>
+                  <button type="button" class="plan-durada-num-btn" aria-label="Una franja més" onclick="changePlanDuradaN(1)">+</button>
+                  <span style="font-size:13px;color:var(--text-muted)">franges (aquesta inclosa)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Comentari de sessió (sempre visible) -->
+          <div class="modal-field" style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px">
+            <div class="modal-label">
+              💬 Comentari de sessió
+              <span style="font-weight:400;color:var(--text-muted)"> — com ha anat? coses a millorar...</span>
+            </div>
+            <textarea class="modal-textarea" id="planCellComent" rows="3"
+              placeholder="Ex: Bona participació en general. Cal reforçar la resolució de problemes amb en Joan i la Maria. La propera vegada provar treball en grups petits." aria-label="Comentari d aquesta sessió"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" onclick="clearPlanCell()">Esborrar</button>
+          <button class="btn btn-secondary" onclick="closePlanCell()">Cancel·lar</button>
+          <button class="btn btn-primary" onclick="savePlanCell()">Guardar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: nota de la setmana -->
+    <div class="modal-overlay" id="planNoteOverlay" onclick="if(event.target===this)closePlanNoteWeek()">
+      <div class="modal" style="max-width:500px">
+        <div class="modal-header">
+          <div><div class="modal-header-title">Notes de la setmana</div><div class="modal-header-sub">Coses importants, recordatoris, aniversaris…</div></div>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closePlanNoteWeek()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="modal-field">
+            <div class="modal-label">Notes (una per línia)</div>
+            <textarea class="modal-textarea" id="planNoteText" rows="6" placeholder="Ex: Claustre dijous a les 18h&#10;Enviar la circular de Nadal&#10;Portar el material de plàstica" aria-label="Notes (una per línia)"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" onclick="closePlanNoteWeek()">Cancel·lar</button>
+          <button class="btn btn-primary" onclick="savePlanNoteWeek()">Guardar</button>
+        </div>
+      </div>
+    </div>
+    <!-- PÀGINA: CALENDARI MENSUAL -->
+    <div class="page-content page-hidden" id="page-calendari">
+      <div class="cal2-layout">
+
+        <!-- Esquerra: calendari + agendar -->
+        <div class="cal2-left">
+          <div class="cal2-header">
+            <button class="btn btn-ghost btn-sm" aria-label="Mes anterior" onclick="cal2PrevMonth()">←</button>
+            <h1 class="cal2-month-title" id="cal2MonthTitle"></h1>
+            <button class="btn btn-ghost btn-sm" aria-label="Mes següent" onclick="cal2NextMonth()">→</button>
+            <button class="btn btn-ghost btn-sm" onclick="cal2Today()">Avui</button>
+          </div>
+
+          <!-- Va això al Google Calendar? Fins ara només es podia saber
+               entrant a Configuració, i si estava apagat els events es
+               quedaven aquí sense que res ho digués. -->
+          <div class="cal2-gwrite" id="cal2Gwrite"></div>
+
+          <div class="cal2-grid-wrap">
+            <div class="cal2-dow-row">
+              <div>Dilluns</div><div>Dimarts</div><div>Dimecres</div>
+              <div>Dijous</div><div>Divendres</div><div>Dissabte</div><div>Diumenge</div>
+            </div>
+            <div class="cal2-grid" id="cal2Grid"></div>
+          </div>
+
+          <!-- Llegenda -->
+          <div class="cal2-legend" id="cal2Legend"></div>
+
+          <!-- Per agendar -->
+          <div class="cal2-agendar-section">
+            <div class="cal2-agendar-header">
+              <span>PER AGENDAR</span>
+              <button class="btn btn-ghost btn-sm" onclick="openCal2Agendar()">+ Afegir</button>
+            </div>
+            <div id="cal2AgendarList"></div>
+          </div>
+        </div>
+
+        <!-- Dreta: llista events del mes -->
+        <div class="cal2-right">
+          <div class="cal2-right-header">
+            <span id="cal2RightTitle">Events del mes</span>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-ghost btn-sm" onclick="openCal2Categories()">⚙ Categories</button>
+              <button class="btn btn-primary btn-sm" onclick="openCal2Event(null)">+ Nou event</button>
+            </div>
+          </div>
+          <div id="cal2EventList"></div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: el que hi ha apuntat un dia del calendari (en clicar el dia).
+         ⚠ Va ABANS de la de l'event: si des d'aquí s'obre un event o se'n fa
+         un de nou, aquella finestra ha de quedar per sobre d'aquesta, i en
+         tancar-la (o amb Escape) es torna a aquesta. -->
+    <div class="modal-overlay" id="cal2DiaOverlay" onclick="if(event.target===this)closeCal2Dia()">
+      <div class="modal" style="max-width:460px">
+        <div class="modal-header">
+          <div>
+            <div class="modal-header-title" id="cal2DiaTitol">Dia</div>
+            <div class="modal-header-sub" id="cal2DiaSub"></div>
+          </div>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closeCal2Dia()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div id="cal2DiaLlista"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" onclick="closeCal2Dia()">Tancar</button>
+          <button class="btn btn-primary" onclick="cal2DiaAfegeix()">+ Afegir un event</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: nou/editar event calendari -->
+    <div class="modal-overlay" id="cal2EventOverlay" onclick="if(event.target===this)closeCal2Event()">
+      <div class="modal" style="max-width:480px">
+        <div class="modal-header">
+          <div><div class="modal-header-title" id="cal2EventModalTitle">Nou event</div></div>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closeCal2Event()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="modal-row">
+            <div class="modal-field">
+              <div class="modal-label">Títol</div>
+              <input class="modal-input" id="cal2EvTitol" type="text" placeholder="Ex: Prova català" aria-label="Títol" maxlength="120">
+            </div>
+            <div class="modal-field" style="max-width:150px">
+              <div class="modal-label">Data</div>
+              <input class="modal-input" id="cal2EvData" type="date" aria-label="Data">
+            </div>
+            <div class="modal-field" style="max-width:150px">
+              <div class="modal-label">Fins al dia (opcional)</div>
+              <input class="modal-input" id="cal2EvDataFi" type="date" aria-label="Fins al dia (opcional)">
+              <div class="modal-hint">Per a les colònies i les sortides de més d'un dia.</div>
+            </div>
+          </div>
+          <div class="modal-row">
+            <div class="modal-field">
+              <div class="modal-label">Hora (opcional)</div>
+              <input class="modal-input" id="cal2EvHora" type="text" placeholder="Ex: 08:50h" aria-label="Hora (opcional)">
+            </div>
+            <div class="modal-field">
+              <div class="modal-label">Fins a (opcional)</div>
+              <input class="modal-input" id="cal2EvHoraFi" type="text" placeholder="Ex: 10:40h" aria-label="Fins a (opcional)">
+              <div class="modal-hint">Si ho deixes buit, al Google Calendar hi durara 1 hora.</div>
+            </div>
+            <div class="modal-field">
+              <div class="modal-label">Categoria</div>
+              <select class="modal-input" id="cal2EvGrup" aria-label="Categoria"></select>
+            </div>
+          </div>
+          <div class="modal-field">
+            <div class="modal-label">Descripció</div>
+            <textarea class="modal-textarea" id="cal2EvDesc" rows="3" placeholder="Ex: Unitat 4 i 5 · sala d'actes" aria-label="Descripció"></textarea>
+          </div>
+          <div class="modal-field">
+            <div class="modal-label">Enllaç (opcional)</div>
+            <input class="modal-input" id="cal2EvLink" type="url" placeholder="https://drive.google.com/…" aria-label="Enllaç (opcional)">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" id="cal2EvDelBtn" onclick="deleteCal2Event()" style="display:none">Eliminar</button>
+          <button class="btn btn-secondary" onclick="closeCal2Event()">Cancel·lar</button>
+          <button class="btn btn-primary" onclick="saveCal2Event()">Guardar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: agendar -->
+    <div class="modal-overlay" id="cal2AgendarOverlay" onclick="if(event.target===this)closeCal2Agendar()">
+      <div class="modal" style="max-width:460px">
+        <div class="modal-header">
+          <div><div class="modal-header-title">Per agendar</div><div class="modal-header-sub">Propostes i coses pendents de data</div></div>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closeCal2Agendar()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="modal-field">
+            <div class="modal-label">Activitat / proposta</div>
+            <input class="modal-input" id="cal2AgTitol" type="text" placeholder="Ex: Intaboo" aria-label="Activitat / proposta">
+          </div>
+          <div class="modal-field">
+            <div class="modal-label">Descripció / proposta de data</div>
+            <textarea class="modal-textarea" id="cal2AgDesc" rows="3" placeholder="Ex: Petició feta, a l'espera de resposta → Proposta: dimarts 10, 17 o 24 de març" aria-label="Descripció / proposta de data"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" onclick="closeCal2Agendar()">Cancel·lar</button>
+          <button class="btn btn-primary" onclick="saveCal2Agendar()">Afegir</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PÀGINA: ALUMNES (llista) -->
+    <div class="page-content page-hidden" id="page-alumnes">
+      <section class="hero">
+        <p class="hero-eyebrow">General</p>
+        <h1 class="hero-title">Alumnes <span class="hero-count" id="alumnesCount"></span></h1>
+        <p class="hero-desc" id="alumnesHeroDesc">Clica un alumne per veure la seva fitxa completa. Les dades surten dels documents oficials de l'escola: per canviar-ne cap, ves al document que toqui.</p>
+      </section>
+      <!-- Selector de grup (NOMÉS a l'app de direcció: no tenen tutoria i
+           poden entrar a qualsevol grup de primària) -->
+      <section class="dir-grup-picker" id="dirGrupPicker" style="display:none" aria-labelledby="dirGrupTitol">
+        <div class="dir-grup-head">
+          <h2 class="dir-grup-titol" id="dirGrupTitol">Quin grup vols mirar?</h2>
+          <p class="dir-grup-estat" id="dirGrupEstat" role="status" aria-live="polite"></p>
+        </div>
+        <div id="dirGrupFiles"></div>
+      </section>
+      <!-- Els documents oficials de l'escola. La fitxa de l'alumne només els
+           MOSTRA: qui vulgui canviar res, ho fa aquí, que és on manen. -->
+      <div class="alumnes-toolbar">
+        <a class="btn btn-ghost" id="docAspectes" href="https://docs.google.com/spreadsheets/d/1muxIeGoux6wG4gMZ7Xus58ULG-99Wsb0H3yONzCHKUo/edit" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Aspectes generals grup
+        </a>
+        <a class="btn btn-ghost" id="docDesdoblaments" href="https://docs.google.com/spreadsheets/d/1VWsFT7cKdzBkm9ln6bcJ1u3KsFia2SERbrFxmjFu-j0/edit" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
+          Desdoblaments grups
+        </a>
+        <a class="btn btn-ghost" id="docLlistat" href="https://docs.google.com/spreadsheets/d/17iWVwC7tHJqAjd-khBRZ1B7WwLKCeuxhKsOh_I0_rtQ/edit" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          Llistat d'alumnes per grup
+        </a>
+        <button class="btn btn-ghost" id="btnDadesContacte" onclick="_dadesContacte()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v16H4z"/><path d="M4 9h16M9 9v11"/></svg>
+          Dades de contacte alumnes
+        </button>
+      </div>
+      <!-- Quants n'hi ha, i de quin gènere. Va sota els botons dels documents
+           perquè és el resum de la llista que ve a sota. -->
+      <p class="alumnes-compte" id="alumnesCompte"></p>
+      <!-- Cercar un alumne per nom. Amb 25 nens i el nom escrit sense
+           accents també l'ha de trobar: qui té pressa no els posa. -->
+      <!-- És un <label>: així tocar la lupa o el buit del costat també posa
+           el cursor al camp (segona auditoria, 8/9/2026). -->
+      <label class="search-box alumnes-cerca" for="alumnesCerca" id="alumnesCercaBox" style="display:none">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input type="search" id="alumnesCerca" placeholder="Cerca un alumne…" autocomplete="off"
+               maxlength="60" oninput="renderAlumnesList()" aria-label="Cerca un alumne pel nom">
+      </label>
+      <!-- El que el lector no ha entès del document. Ho valida el TUTOR del
+           grup, que és qui coneix aquells nens. -->
+      <div class="dubtes-avis" id="dubtesAvis" style="display:none" role="status">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+        <span class="dubtes-avis-text" id="dubtesAvisText"></span>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="obreDubtes()">Mirar-ho</button>
+      </div>
+
+      <div class="alumnes-list" id="alumnesList">
+        <div class="empty-page" id="alumnesEmpty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+          <p>Connecta amb Google Sheets per veure els alumnes</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- PÀGINA: DOCENTS (només a l'app de direcció) -->
+    <div class="page-content page-hidden" id="page-docents">
+
+      <!-- Portada: els botons de les eines -->
+      <div id="docentsHub">
+        <section class="hero">
+          <p class="hero-eyebrow">Claustre de primària</p>
+          <h1 class="hero-title">Docents</h1>
+          <p class="hero-desc">Tot el que té a veure amb els mestres de l'escola. Tria una eina.</p>
+        </section>
+        <div class="doc-eines" id="docentsHubEines"></div>
+      </div>
+
+      <!-- Eina: llistat de docents -->
+      <div id="docentsLlistat" style="display:none">
+        <button class="btn btn-ghost doc-tornar" type="button" onclick="docentsVista('hub')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+          Docents
+        </button>
+        <section class="hero">
+          <p class="hero-eyebrow">Claustre de primària</p>
+          <h1 class="hero-title">Llistat de docents <span class="hero-count" id="docentsCount"></span></h1>
+          <p class="hero-desc">Qui és tutor de cada grup, qui són les especialistes i qui coordina cada cicle. Als tutors, clica <strong>Veure els alumnes</strong> per obrir el seu grup.</p>
+        </section>
+        <div class="doc-barra">
+          <label class="visually-hidden" for="docentsCercaInput">Cercar un docent</label>
+          <input class="modal-input doc-cerca" id="docentsCercaInput" type="search" autocomplete="off"
+                 placeholder="Cercar un nom o un grup…" oninput="docentsCerca(this.value)">
+          <div class="doc-filtres" id="docentsFiltres" role="group" aria-label="Filtrar els docents"></div>
+        </div>
+        <div id="docentsLlista"></div>
+      </div>
+
+      <!-- Eina: coordinació (els esmorzars de la reunió) -->
+      <div id="docentsCoordinacio" style="display:none">
+        <button class="btn btn-ghost doc-tornar" type="button" onclick="docentsVista('hub')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+          Docents
+        </button>
+        <section class="hero">
+          <p class="hero-eyebrow">Coordinació</p>
+          <h1 class="hero-title">Qui havia de portar l'esmorzar?</h1>
+          <p class="hero-desc">Cada setmana en toca a un. Apunta si l'ha portat i quina nota mereix, i aquí al costat veuràs qui és el millor esmorzaire de l'equip… i qui se n'oblida.</p>
+        </section>
+        <section class="esm-card esm-card-torn" aria-labelledby="esmTornTitol">
+          <h2 class="esm-card-titol" id="esmTornTitol">El torn de la propera reunió</h2>
+          <div id="esmTorn"></div>
+        </section>
+        <div class="esm-graella">
+          <section class="esm-card" aria-labelledby="esmFormTitol">
+            <h2 class="esm-card-titol" id="esmFormTitol">Apuntar un esmorzar</h2>
+            <div id="esmForm"></div>
+          </section>
+          <section class="esm-card" aria-labelledby="esmPanellTitol">
+            <h2 class="esm-card-titol" id="esmPanellTitol">Com va la temporada</h2>
+            <div id="esmPanell"></div>
+            <div id="esmHistorial"></div>
+          </section>
+        </div>
+        <div id="esmPalmares"></div>
+      </div>
+
+      <!-- Eina: registres de docents -->
+      <div id="docentsRegistres" style="display:none">
+        <button class="btn btn-ghost doc-tornar" type="button" onclick="docentsVista('hub')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+          Docents
+        </button>
+        <section class="hero">
+          <p class="hero-eyebrow">Claustre de primària</p>
+          <h1 class="hero-title">Registres</h1>
+          <p class="hero-desc">El mateix que els registres d'aula, però amb tot el claustre a les files: qui ha entregat una cosa, qui ha fet una formació, el que calgui.</p>
+        </section>
+        <div class="registre-toolbar">
+          <button class="btn btn-primary" type="button" onclick="openNewItemModal('docents')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+            Nou ítem de seguiment
+          </button>
+          <button class="btn btn-ghost" type="button" onclick="regdocSincronitza()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            Sincronitzar
+          </button>
+          <span class="esm-estat" id="regdocEstat" role="status" aria-live="polite"></span>
+        </div>
+        <div class="registre-wrapper">
+          <div class="registre-empty" id="regdocEmpty">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            <p>Cap ítem de seguiment. Clica <strong>Nou ítem de seguiment</strong> per començar.</p>
+          </div>
+          <div class="registre-scroll" id="regdocTaula" style="display:none"></div>
+        </div>
+      </div>
+
+      <!-- Eina: seguiment de les entrevistes amb les famílies -->
+      <div id="docentsEntrevistes" style="display:none">
+        <button class="btn btn-ghost doc-tornar" type="button" onclick="docentsVista('hub')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+          Docents
+        </button>
+        <section class="hero">
+          <p class="hero-eyebrow">Claustre de primària</p>
+          <h1 class="hero-title">Seguiment d'entrevistes</h1>
+          <p class="hero-desc">Quantes entrevistes amb les famílies ha fet cada tutor i quan, i quins alumnes encara no en tenen cap. Clica un grup per veure'l alumne per alumne.</p>
+        </section>
+        <div class="registre-toolbar">
+          <button class="btn btn-primary" type="button" onclick="segEntrActualitza()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            Actualitzar
+          </button>
+          <button class="btn btn-ghost" type="button" onclick="segEntrCopia()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            Copiar el resum
+          </button>
+          <div class="doc-filtres" id="segEntrFiltres" role="group" aria-label="Filtrar els grups">
+            <button type="button" class="doc-filtre active" data-filtre="tots" aria-pressed="true" onclick="segEntrFiltra('tots')">Tots</button>
+            <button type="button" class="doc-filtre" data-filtre="pendents" aria-pressed="false" onclick="segEntrFiltra('pendents')">Només amb pendents</button>
+          </div>
+          <span class="esm-estat" id="segEntrEstat" role="status" aria-live="polite"></span>
+        </div>
+        <div id="segEntrPanell"></div>
+        <div id="segEntrTaula"></div>
+        <div class="callout-app">
+          <strong>Què hi veus i què no.</strong> Aquí hi arriba <strong>quantes</strong> entrevistes ha fet cada tutor i <strong>quan</strong>. El que el tutor hagi apuntat de com va anar l'entrevista es queda al seu full i no surt d'allà.
+        </div>
+      </div>
+
+      <!-- Eina: on és cada mestre (què fa ara, i qui té permanència) -->
+      <div id="docentsOnSon" style="display:none">
+        <button class="btn btn-ghost doc-tornar" type="button" onclick="docentsVista('hub')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+          Docents
+        </button>
+        <section class="hero">
+          <p class="hero-eyebrow">Claustre de primària</p>
+          <h1 class="hero-title">On és cada mestre</h1>
+          <p class="hero-desc">Busca un mestre i et dirà quina classe està fent i a quin grup, o si té permanència i el pots anar a trobar. A sota, qui té permanència en aquesta hora.</p>
+        </section>
+        <div class="registre-toolbar">
+          <button class="btn btn-primary" type="button" onclick="horClaActualitza()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            Actualitzar
+          </button>
+          <button class="btn btn-ghost" type="button" onclick="horClaObrePdf()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Adjuntar el PDF
+          </button>
+          <span class="esm-estat" id="horClaEstat" role="status" aria-live="polite"></span>
+        </div>
+        <div id="horClaQuan"></div>
+        <div class="doc-barra">
+          <label class="visually-hidden" for="horClaCercaInput">Cercar un mestre</label>
+          <input class="modal-input doc-cerca" id="horClaCercaInput" type="search" autocomplete="off"
+                 placeholder="Escriu el nom d'un mestre…" oninput="horClaCerca(this.value)">
+        </div>
+        <div id="horClaResultats"></div>
+        <div id="horClaPermanencies"></div>
+        <div id="horClaPeu"></div>
+      </div>
+    </div>
+
+    <!-- PÀGINA: FITXA ALUMNE -->
+    <div class="page-content page-hidden" id="page-fitxa">
+
+      <!-- Botó tornar + nav per sobre -->
+      <div class="fitxa-back-nav">
+        <button class="btn btn-ghost" onclick="showPage('alumnes')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+          Alumnes
+        </button>
+        <div class="fitxa-nav">
+          <button class="btn btn-ghost fitxa-nav-btn" onclick="navFitxa(-1)" id="fitxaPrevBtn" aria-label="Alumne anterior" title="Alumne anterior">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <span class="fitxa-nav-pos" id="fitxaNavPos"></span>
+          <button class="btn btn-ghost fitxa-nav-btn" onclick="navFitxa(1)" id="fitxaNextBtn" aria-label="Alumne següent" title="Alumne següent">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Capçalera: nom + acció -->
+      <div class="fitxa-toprow">
+        <div class="fitxa-header">
+          <div class="fitxa-avatar" id="fitxaAvatar">PP</div>
+          <div>
+            <h2 class="fitxa-nom" id="fitxaNom">—</h2>
+            <!-- De quin grup és. Només a qui entra a més d'un grup: una
+                 especialista o la direcció. -->
+            <p class="fitxa-meta" id="fitxaGrupSub" style="display:none"></p>
+            <p class="fitxa-meta" id="fitxaMeta">Primària</p>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="openAddObsModal(currentFitxaStudentId)" style="margin-left:auto">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          Nova observació
+        </button>
+      </div>
+
+      <!-- Avisos: mèdic, PI/AM, específics -->
+      <div class="fitxa-alert" id="fitxaAlert" style="display:none">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <span id="fitxaAlertText"></span>
+      </div>
+
+      <!-- Fila 1: Dades + Observacions (costat a costat) -->
+      <div class="fitxa-row-2col">
+        <div class="fitxa-card">
+          <div class="fitxa-card-header">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            Dades de contacte
+            <button class="fitxa-edit-btn" onclick="openPersonalDrawer(currentFitxaStudentId)" title="Editar">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 1 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              Editar
+            </button>
+          </div>
+          <div class="fitxa-card-body" id="fitxaPersonal">
+            <p class="fitxa-empty-field">Sense dades. Clica Editar per afegir-ne.</p>
+          </div>
+        </div>
+
+        <div class="fitxa-card">
+          <div class="fitxa-card-header">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            Observacions
+          </div>
+          <div class="fitxa-card-body" id="fitxaObservacions">
+            <p class="fitxa-empty-field">Sense observacions enregistrades.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fila 2: Notes + Assoliments (costat a costat) -->
+      <div class="fitxa-row-2col" style="margin-top:12px">
+        <div class="fitxa-card">
+          <div class="fitxa-card-header">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
+            Notes finals
+          </div>
+          <div class="fitxa-card-body" id="fitxaNotes">
+            <p class="fitxa-empty-field">Carregant notes…</p>
+          </div>
+        </div>
+
+        <div class="fitxa-card">
+          <div class="fitxa-card-header">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><polyline points="16 8 10 14 7 11"/></svg>
+            Assoliments
+          </div>
+          <div class="fitxa-card-body" id="fitxaAssoliments">
+            <p class="fitxa-empty-field">Carregant assoliments…</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Entrevistes amb la família -->
+      <div class="fitxa-card" style="margin-top:12px">
+        <div class="fitxa-card-header">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>
+          Entrevistes amb la família
+        </div>
+        <div class="fitxa-card-body" id="fitxaEntrevistes">
+          <p class="fitxa-empty-field">Carregant…</p>
+        </div>
+      </div>
+
+      <!-- Incidències comunicades a la família: eina opcional, NEIX AMAGADA.
+           Només la veu qui tingui `window.EINES_INCIDENCIES = true` al seu
+           js/personal.js. Veure js/incidencies.js. -->
+      <div class="fitxa-card" id="fitxaIncidenciesCard" style="margin-top:12px;display:none">
+        <div class="fitxa-card-header">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          Incidències comunicades a la família
+        </div>
+        <div class="fitxa-card-body" id="fitxaIncidencies">
+          <p class="fitxa-empty-field">Carregant…</p>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- PÀGINA: OBSERVACIONS -->
+    <div class="page-content page-hidden" id="page-observacions">
+      <section class="hero">
+        <p class="hero-eyebrow">Seguiment individual</p>
+        <h1 class="hero-title">Observacions</h1>
+        <p class="hero-desc">Registra observacions per alumne, trimestre i assignatura. Clica un alumne per veure el seu historial.</p>
+      </section>
+      <p class="dir-avis-grup" id="obsGrupAvis" style="display:none" role="status" aria-live="polite"></p>
+      <div class="grup-picker" id="obsGrupPicker" style="display:none">
+        <label class="modal-label" for="obsGrupSel">Assignatura i grup</label>
+        <select class="modal-input" id="obsGrupSel" onchange="canviaGrupObservacions(this.value)" style="max-width:260px"></select>
+        <span class="grup-picker-hint" id="obsGrupHint"></span>
+      </div>
+      <div class="obs-toolbar">
+        <button class="btn btn-primary" onclick="openAddObsModal(null)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          Nova observació
+        </button>
+      </div>
+      <div class="obs-student-grid" id="obsStudentGrid">
+        <div class="empty-page" id="obsEmpty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <p>Carrega els alumnes per veure les observacions</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- PÀGINA: REGISTRES D'AULA -->
+    <div class="page-content page-hidden" id="page-registres">
+      <section class="hero">
+        <p class="hero-eyebrow">General</p>
+        <h1 class="hero-title">Registres d'aula</h1>
+        <p class="hero-desc">Gestiona qualsevol cosa que necessiti seguiment per alumne: autoritzacions, materials, entregues…</p>
+      </section>
+      <p class="dir-avis-grup" id="regGrupAvis" style="display:none" role="status" aria-live="polite"></p>
+      <div class="grup-picker" id="regGrupPicker" style="display:none">
+        <label class="modal-label" for="regGrupSel">Assignatura i grup</label>
+        <select class="modal-input" id="regGrupSel" onchange="canviaGrupRegistre(this.value)" style="max-width:260px"></select>
+        <span class="grup-picker-hint" id="regGrupHint"></span>
+      </div>
+      <div class="registre-toolbar">
+        <button class="btn btn-primary" onclick="openNewItemModal()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          Nou ítem de seguiment
+        </button>
+        <button class="btn btn-ghost" onclick="syncRegistre()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          Sincronitzar
+        </button>
+      </div>
+      <div class="registre-wrapper" id="registreWrapper">
+        <div class="registre-empty" id="registreEmpty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <p>Cap ítem de seguiment. Clica <strong>Nou ítem de seguiment</strong> per començar.</p>
+        </div>
+        <div class="registre-scroll" id="registreTable" style="display:none">
+          <table class="reg-table">
+            <thead><tr><th class="reg-th-name">Alumne</th></tr></thead>
+            <tbody id="regTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+<!-- PÀGINA: NOTES D'ASSIGNATURA -->
+    <div class="page-content page-hidden" id="page-notes">
+      <div class="fitxa-back">
+        <button class="btn btn-ghost" id="notesBackBtn" onclick="showPage('home')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+          Tornar
+        </button>
+      </div>
+      <div class="notes-header">
+        <div class="notes-header-titles">
+          <div class="notes-trim-badge" id="notesTrimLabel">—</div>
+          <h1 class="hero-title" id="notesTitle" style="margin-bottom:0">—</h1>
+          <!-- Selector de trimestre (sempre visible) -->
+          <div class="trim-sel-row" id="notesTrimSelector" style="display:flex;gap:6px;margin-top:10px;">
+            <button class="trim-sel-btn active" data-trim="1" onclick="openNotes(notesContext.materia, 1)">1r Trim.</button>
+            <button class="trim-sel-btn" data-trim="2" onclick="openNotes(notesContext.materia, 2)">2n Trim.</button>
+            <button class="trim-sel-btn" data-trim="3" onclick="openNotes(notesContext.materia, 3)">3r Trim.</button>
+          </div>
+          <div id="notesDesdobBar" class="desdob-bar-wrap" style="margin-top:10px;"></div>
+          <!-- Compartir aquestes notes amb el tutor del grup -->
+          <!-- Abans aquí hi havia una casella per decidir si es compartien.
+               Des del 7/11/2026 es comparteixen sempre (decisió de direcció),
+               i per tant el que hi ha és una frase que ho diu: una casella
+               que no mana res enganyaria la mestra. Veure js/notescomp.js. -->
+          <div class="notes-compartir" id="notesCompartirRow" style="display:none">
+            <span>
+              <strong>El tutor/a del grup i la direcció veuen la nota de cada trimestre</strong>
+              <span class="notes-compartir-info">Només la nota final de cada trimestre: no els exàmens, ni els comentaris, ni les notes de cada activitat.</span>
+            </span>
+          </div>
+        </div>
+        <div class="notes-header-actions">
+          <button class="btn btn-ghost" onclick="openGrupAlumnesModal()" title="Veure les fitxes dels alumnes d'aquest grup">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Veure alumnes
+          </button>
+          <button class="btn btn-ghost" onclick="openActitudPanel()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+            Actitud
+          </button>
+          <button class="btn btn-ghost" onclick="syncNotes()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            Sincronitzar
+          </button>
+          <button class="btn btn-primary" onclick="openNewNotaModal()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+            Nou ítem
+          </button>
+        </div>
+      </div>
+
+      <!-- Llegenda qualificacions -->
+      <div class="qual-legend">
+        <div class="qual-legend-item"><span class="qual-legend-badge" style="background:#FEE2E2;color:#991B1B">NA</span>No assoliment (&lt;5)</div>
+        <div class="qual-legend-item"><span class="qual-legend-badge" style="background:#FEF3C7;color:#92400E">AS</span>Assoliment satisfactori (5–6.9)</div>
+        <div class="qual-legend-item"><span class="qual-legend-badge" style="background:#DBEAFE;color:#1E40AF">AN</span>Assoliment notable (7–8.9)</div>
+        <div class="qual-legend-item"><span class="qual-legend-badge" style="background:#D1FAE5;color:#065F46">AE</span>Assoliment excel·lent (9–10)</div>
+      </div>
+      <!-- Llegenda NE -->
+      <div class="qual-legend" style="margin-bottom:6px;">
+        <div class="qual-legend-item">
+          <span class="qual-legend-badge" style="background:#FEE2E2;color:#991B1B;border:1.5px solid #FECACA">NE</span>
+          No Entregat — compta com a 0 en el càlcul de la nota, però queda registrat
+        </div>
+      </div>
+      <!-- Llegenda pesos -->
+      <div class="qual-legend" style="margin-bottom:6px;">
+        <span style="font-size:11px;font-weight:600;color:var(--text-muted);letter-spacing:0.05em;text-transform:uppercase;margin-right:4px;">Pes:</span>
+        <div class="qual-legend-item"><span class="qual-legend-badge" style="background:var(--surface-alt);color:var(--text-sub);border:1px solid var(--border)">1</span>Important</div>
+        <div class="qual-legend-item"><span class="qual-legend-badge" style="background:var(--surface-alt);color:var(--text-sub);border:1px solid var(--border)">2</span>Bastant important</div>
+        <div class="qual-legend-item"><span class="qual-legend-badge" style="background:var(--surface-alt);color:var(--text-sub);border:1px solid var(--border)">3</span>Molt important</div>
+        <span style="font-size:11.5px;color:var(--text-muted);font-style:italic">La nota final és la mitjana ponderada pel pes de cada ítem</span>
+      </div>
+      <!-- Llegenda de la versió adaptada. Demanat per en Pol (7/11/2026): el
+           botó és petit i no diu de què va fins que no s'hi passa per sobre,
+           i amb el ratolí a sobre no es llegeix al projector ni a la tauleta. -->
+      <div class="qual-legend" style="margin-bottom:20px;">
+        <div class="qual-legend-item">
+          <span class="qual-legend-badge" style="background:var(--surface-alt);color:var(--text-sub);border:1px solid var(--border)">A+</span>
+          <span class="qual-legend-frase">Al costat del nom de cada activitat: en fa la <strong>versió adaptada</strong>, amb el mateix pes. Posa la nota de cada nen només a la columna que ha fet i deixa-li l'altra <strong>en blanc</strong> (una casella en blanc no compta ni com a zero).</span>
+        </div>
+      </div>
+
+      <div class="notes-wrapper">
+        <div class="notes-empty" id="notesEmpty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
+          <p>Cap ítem de notes. Clica <strong>Nou ítem</strong> per afegir la primera prova o activitat.</p>
+        </div>
+        <div class="notes-scroll" id="notesTableWrap" style="display:none">
+          <table class="notes-table">
+            <thead id="notesTableHead"></thead>
+            <tbody id="notesTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+      </div><!-- /main -->
+
+
+  <!-- DRAWER: GESTIONAR ALUMNES -->
+  <div class="panel-overlay" id="panelOverlay" onclick="if(event.target===this) closePanel()">
+    <div class="panel-drawer">
+      <div class="panel-header">
+        <div class="panel-header-text">
+          <div class="panel-header-title">Gestionar alumnes</div>
+          <div class="panel-header-meta" id="panelCount">—</div>
+        </div>
+        <button class="panel-close" aria-label="Tancar" title="Tancar" onclick="closePanel()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="panel-toolbar">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input type="text" id="searchInput" placeholder="Cerca alumne…" oninput="filterStudents()" aria-label="Cerca alumne…">
+        </div>
+        <button class="btn btn-primary" onclick="toggleAddForm()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          Nou
+        </button>
+      </div>
+      <div class="add-form" id="addForm">
+        <div class="form-field">
+          <label class="form-label">Nom i cognoms</label>
+          <input class="form-input" id="newStudentName" type="text" placeholder="Ex: Aina Serra Puig" aria-label="Nom i cognoms" maxlength="80">
+        </div>
+        <div class="form-field">
+          <label class="form-label">Gènere</label>
+          <div class="genere-sel-row">
+            <label class="genere-sel-opt">
+              <input type="radio" name="newStudentGenere" value="m" checked> Masculí
+            </label>
+            <label class="genere-sel-opt">
+              <input type="radio" name="newStudentGenere" value="f"> Femení
+            </label>
+          </div>
+          <div class="modal-hint" style="margin-top:4px">S'usa per generar comentaris d'informe («en Bruno», «l'Aina»…)</div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" onclick="addStudent()">Afegir</button>
+          <button class="btn btn-secondary" onclick="toggleAddForm()">Cancel·lar</button>
+        </div>
+      </div>
+      <div class="panel-body" id="studentList">
+        <div class="list-empty" id="emptyMsg">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+          <span>Configura la connexió per veure els alumnes</span>
+        </div>
+      </div>
+      <div class="panel-footer">
+        <span class="panel-footer-info" id="footerInfo">—</span>
+        <button class="btn btn-ghost" id="syncBtn" onclick="syncStudents()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          Sincronitzar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DRAWER: DADES PERSONALS -->
+  <div class="panel-overlay" id="personalOverlay" onclick="if(event.target===this) closePersonalDrawer()">
+    <div class="panel-drawer">
+      <div class="panel-header">
+        <div class="panel-header-text">
+          <div class="panel-header-title" id="personalDrawerName">—</div>
+          <div class="panel-header-meta">Dades de contacte i informació personal</div>
+        </div>
+        <button class="panel-close" aria-label="Tancar" title="Tancar" onclick="closePersonalDrawer()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="panel-body" style="padding:24px;">
+        <p class="nota-mirar">
+          Aquestes dades <strong>només es miren</strong>: surten dels documents oficials de
+          l'escola. Per canviar-ne cap, ves al document que toqui —els tens als botons de
+          dalt, a Alumnes— i així val per a tothom.
+        </p>
+
+        <div class="personal-section-label">Aquest alumne</div>
+        <div class="personal-field">
+          <label class="form-label" for="pGenere">Gènere</label>
+          <select class="modal-input" id="pGenere" style="width:100%" onchange="_fitxaCanviada()">
+            <option value="m">Nen</option>
+            <option value="f">Nena</option>
+          </select>
+          <div class="modal-hint" style="margin-top:4px">Es fa servir per parlar-ne bé a l'app i a la distribució de l'aula.</div>
+        </div>
+
+        <div class="personal-section-label" style="margin-top:24px;">Família</div>
+        <div class="personal-field"><label class="form-label" for="pTutor1">Tutor/a 1</label><input class="form-input form-input-nomes-mirar" id="pTutor1" type="text" placeholder="—" readonly style="width:100%"></div>
+        <div class="personal-field"><label class="form-label" for="pCorreu1">Correu del tutor/a 1</label><input class="form-input form-input-nomes-mirar" id="pCorreu1" type="email" placeholder="—" readonly style="width:100%"></div>
+        <div class="personal-field"><label class="form-label" for="pTutor2">Tutor/a 2</label><input class="form-input form-input-nomes-mirar" id="pTutor2" type="text" placeholder="—" readonly style="width:100%"></div>
+        <div class="personal-field"><label class="form-label" for="pCorreu2">Correu del tutor/a 2</label><input class="form-input form-input-nomes-mirar" id="pCorreu2" type="email" placeholder="—" readonly style="width:100%"></div>
+        <div class="personal-field"><label class="form-label" for="pTelefons">Telèfons</label><input class="form-input form-input-nomes-mirar" id="pTelefons" type="text" placeholder="—" readonly style="width:100%"></div>
+        <div class="personal-section-label" style="margin-top:24px;">Observacions mèdiques</div>
+        <div class="personal-field"><label class="form-label" for="pObs">Al·lèrgies, intoleràncies, dieta i salut</label><textarea class="modal-textarea form-input-nomes-mirar" readonly id="pObs" placeholder="Res al full de salut de direcció" rows="3" style="width:100%"></textarea>
+          <div class="modal-hint" style="margin-top:6px">Ho porta el full d'al·lèrgies i salut de direcció. Si hi ha cap error o hi falta res, digues-ho a direcció.</div></div>
+
+        <div class="personal-section-label" style="margin-top:24px;">Atenció a la diversitat</div>
+        <div class="personal-field">
+          <label class="pi-am-check">
+            <input type="checkbox" id="pPICheck" disabled>
+            <span><strong>PI</strong> — Pla Individualitzat</span>
+          </label>
+          <div id="pPIAssigWrap" style="display:none;margin:8px 0 4px 26px">
+            <div class="form-label" style="margin-bottom:4px">Assignatures amb PI:</div>
+            <div class="pi-am-assigs" id="pPIAssigs"></div>
+          </div>
+        </div>
+        <div class="personal-field">
+          <label class="pi-am-check">
+            <input type="checkbox" id="pAMCheck" disabled>
+            <span><strong>AM</strong> — Adaptació Metodològica</span>
+          </label>
+          <div id="pAMAssigWrap" style="display:none;margin:8px 0 4px 26px">
+            <div class="form-label" style="margin-bottom:4px">Assignatures amb AM:</div>
+            <div class="pi-am-assigs" id="pAMAssigs"></div>
+          </div>
+        </div>
+        <div class="personal-field">
+          <label class="pi-am-check">
+            <input type="checkbox" id="pEAPCheck" disabled>
+            <span><strong>Informe de l'EAP</strong></span>
+          </label>
+          <div id="pEAPWrap" style="display:none;margin:8px 0 4px 26px">
+            <div class="form-label" style="margin-bottom:4px">Detalls de l'informe:</div>
+            <textarea class="modal-textarea form-input-nomes-mirar" readonly id="pEAP" placeholder="Ex: Informe de dictamen d'escolarització (2024) · TDAH · Recomanacions de l'EAP…" rows="3" style="width:100%" aria-label="Detalls de l'informe"></textarea>
+          </div>
+        </div>
+        <div class="modal-hint" style="margin-top:2px">Si no es marca cap opció, l'alumne és normatiu.</div>
+
+        <div class="personal-field" style="margin-top:20px">
+          <label class="form-label">Aspectes conductuals o necessitats concretes</label>
+          <textarea class="modal-textarea form-input-nomes-mirar" readonly id="pEspecific" placeholder="Ex: Dislèxia i lateralitat creuada · No té drets d'imatge a Instagram…" rows="3" style="width:100%" aria-label="Aspectes conductuals o necessitats concretes"></textarea>
+        </div>
+
+        <div class="personal-field" style="margin-top:20px">
+          <label class="form-label">Condicions per als llocs de l'aula</label>
+          <div class="seient-cond-grid">
+            <label class="seient-cond-check"><input type="checkbox" id="pSeatMestre" onchange="_fitxaCanviada()"><span>A prop de la taula del mestre</span></label>
+            <label class="seient-cond-check"><input type="checkbox" id="pSeatPorta" onchange="_fitxaCanviada()"><span>Lluny de la porta</span></label>
+            <label class="seient-cond-check"><input type="checkbox" id="pSeatFinestra" onchange="_fitxaCanviada()"><span>Lluny de les finestres</span></label>
+            <label class="seient-cond-check"><input type="checkbox" id="pSeatFixat" onchange="_toggleSeatFixat()"><span>Sempre al mateix lloc</span></label>
+          </div>
+          <div class="modal-hint" id="pSeatFixatHint" style="display:none;margin-top:6px">Fixa aquest alumne a la seva posició actual del plànol. Assigna-li el lloc a l'eina de distribució d'aula i quedarà bloquejat.</div>
+
+          <div style="margin-top:14px">
+            <div class="form-label" style="margin-bottom:6px">No pot seure al costat de:</div>
+            <div id="pSeatIncompatibles" class="seient-incompat-list"></div>
+            <select class="modal-input" id="pSeatIncompatSel" onchange="_afegirIncompatible()" style="margin-top:6px" aria-label="Alumne amb qui no pot seure">
+              <option value="">+ Afegir company…</option>
+            </select>
+          </div>
+        </div>
+        <!-- L'última cosa del calaix, i a posta: treure un alumne no és una
+             cosa que s'hagi de tenir a mà. -->
+        <div class="personal-esborrar">
+          <div class="personal-section-label" style="margin:0 0 6px">Treure aquest alumne</div>
+          <p class="modal-hint" style="margin:0 0 10px">
+            Només si ja no és a la classe. Perdràs les seves observacions i entrevistes,
+            i això no es pot desfer.
+          </p>
+          <button class="btn btn-danger btn-sm" id="pEsborrar" onclick="_esborraDesDelCalaix()">Treure de la llista</button>
+        </div>
+      </div>
+      <div class="panel-footer">
+        <span class="panel-footer-info">El gènere i els llocs de l'aula es guarden sols; la resta, als documents de l'escola</span>
+        <span class="personal-desat" id="personalDesatEstat" role="status" aria-live="polite"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- DRAWER: OBSERVACIONS ALUMNE (des de pàg. observacions) -->
+  <div class="panel-overlay" id="obsDrawerOverlay" onclick="if(event.target===this) closeObsDrawer()">
+    <div class="panel-drawer">
+      <div class="panel-header">
+        <div class="panel-header-text">
+          <div class="panel-header-title" id="obsDrawerName">—</div>
+          <div class="panel-header-meta" id="obsDrawerMeta">Observacions</div>
+        </div>
+        <button class="panel-close" aria-label="Tancar" title="Tancar" onclick="closeObsDrawer()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="obs-drawer-toolbar">
+        <button class="btn btn-primary" onclick="openAddObsModal(currentObsStudentId)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          Afegir observació
+        </button>
+      </div>
+      <div class="panel-body" id="obsDrawerList">
+        <div class="list-empty" id="obsDrawerEmpty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Cap observació per aquest alumne</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: NOVA OBSERVACIÓ -->
+  <div class="modal-overlay" id="addObsOverlay" onclick="if(event.target===this) closeAddObsModal()">
+    <div class="modal">
+      <div class="modal-header">
+        <div><div class="modal-header-title">Nova observació</div><div class="modal-header-sub">Es guardarà a la columna «Observacions» de la pestanya de l'assignatura</div></div>
+        <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closeAddObsModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-field"><div class="modal-label">Alumne</div><select class="modal-input" id="obsAlumne" aria-label="Alumne de l observació"></select></div>
+        <div class="modal-field"><div class="modal-label">Trimestre</div>
+          <select class="modal-input" id="obsTrimestre" aria-label="Trimestre">
+            <option value="1">1r Trimestre</option>
+            <option value="2">2n Trimestre</option>
+            <option value="3">3r Trimestre</option>
+          </select>
+        </div>
+        <div class="modal-field"><div class="modal-label">Assignatura</div>
+          <select class="modal-input" id="obsMateria" aria-label="Assignatura">
+            <option value="general">General</option>
+            <option value="matematiques">Matemàtiques</option>
+            <option value="catala">Català</option>
+            <option value="medi">Medi Natural</option>
+            <option value="musica">Música</option>
+            <option value="angles">Anglès</option>
+          </select>
+        </div>
+        <div class="modal-field">
+          <div class="modal-label">Observació</div>
+          <textarea class="modal-textarea" id="obsText" placeholder="Ex: Confon la p i la d quan llegeix en veu alta…" rows="4" aria-label="Observació" maxlength="4000"></textarea>
+          <div class="modal-hint">Ctrl+Enter per guardar ràpidament</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeAddObsModal()">Cancel·lar</button>
+        <button class="btn btn-primary" id="saveObsBtn" onclick="saveObservacio()">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: NOU ÍTEM REGISTRE -->
+  <div class="modal-overlay" id="newItemOverlay" onclick="if(event.target===this) closeNewItemModal()">
+    <div class="modal">
+      <div class="modal-header">
+        <div><div class="modal-header-title">Nou ítem de seguiment</div><div class="modal-header-sub" id="newItemSub">Es crearà una nova columna al full «Registres d'aula»</div></div>
+        <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closeNewItemModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-field"><div class="modal-label">Nom de l'ítem</div><input class="modal-input" id="newItemName" type="text" placeholder="Ex: Retorn veu de l'alumne" aria-label="Nom de l'ítem" maxlength="80"></div>
+        <div class="modal-field">
+          <div class="modal-label">Tipus</div>
+          <div class="type-selector">
+            <div class="type-option selected" data-type="checkbox" onclick="selectType(this)">
+              <div class="type-option-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 12l2 2 4-4"/></svg></div>
+              <div class="type-option-text"><strong>Casella</strong><span id="newItemSubCasella">Sí / No per cada alumne</span></div>
+            </div>
+            <div class="type-option" data-type="text" onclick="selectType(this)">
+              <div class="type-option-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="15" y2="12"/><line x1="3" y1="18" x2="18" y2="18"/></svg></div>
+              <div class="type-option-text"><strong>Text</strong><span>Camp de text lliure</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeNewItemModal()">Cancel·lar</button>
+        <button class="btn btn-primary" onclick="newItemCrear()">Crear ítem</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIG -->
+  <div class="modal-overlay" id="configOverlay" onclick="if(event.target===this) closeConfig()">
+    <div class="modal modal-cfg">
+      <div class="modal-header">
+        <div><div class="modal-header-title">Configuració</div>
+             <div class="modal-header-sub">Les coses que pots canviar tu</div></div>
+        <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closeConfig()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="modal-body">
+
+        <!-- ─── QUI ETS ───────────────────────────────────────────
+             Abans aquest apartat començava amb l'adreça del servidor: el
+             més tècnic de tot i, des de la v286, una cosa que ja no s'ha
+             de tocar mai. Ara comença dient-li qui és i amb quin compte
+             ha entrat, que és el que una mestra ve a mirar. -->
+        <div class="cfg-jo" id="cfgJo"></div>
+
+        <!-- ─── AVISOS ─────────────────────────────────────────── -->
+        <div class="cfg-bloc">
+          <div class="cfg-bloc-cap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+            Avisos al matí
+          </div>
+          <!-- ⚠ ATURAT A POSTA (27/10/2026). Hi havia un botó d'activar i un
+               de provar, i l'avís arribava quan volia el navegador: en Pol en
+               va rebre un «Bon dia» a les quatre de la tarda. Mentre no es
+               pugui enviar a l'hora que toca, aquí no hi ha d'haver cap botó
+               que prometi una cosa que no passarà. El perquè sencer és al
+               `checkAndNotify()` del sw.js. -->
+          <p class="cfg-bloc-text"><strong>De moment està aturat.</strong> L'avís l'enviava el navegador quan ell volia, i podia arribar a mitja tarda dient «bon dia» i recordant coses que ja havien passat. Val més cap avís que un avís a deshora.</p>
+          <p class="cfg-bloc-text">Tornarà quan es pugui enviar sempre a la mateixa hora. No has de fer res: quan torni, et sortirà sol.</p>
+        </div>
+
+        <!-- ─── EL MEU GOOGLE ──────────────────────────────────── -->
+        <div class="cfg-bloc">
+          <div class="cfg-bloc-cap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            El meu Google
+          </div>
+          <label class="gwrite-row">
+            <input type="checkbox" id="cfgGwrite" onchange="gwrite &amp;&amp; gwrite.setActiu(this.checked)" aria-label="Escriure al meu Google Calendar i Google Tasks">
+            <span>Enviar els meus events i tasques al Google Calendar i al Google Tasks</span>
+          </label>
+          <p class="cfg-bloc-text">
+            El que creïs a l'app apareixerà al teu Google, i si ho canvies o ho esborres aquí,
+            allà també. Els festius del calendari escolar <strong>no</strong> s'hi envien.
+            Ara mateix: <span id="gwriteEstat" class="gwrite-estat">Desactivat</span>
+          </p>
+        </div>
+
+        <!-- ─── LES MEVES COSES ────────────────────────────────── -->
+        <div class="cfg-bloc">
+          <div class="cfg-bloc-cap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+            Les meves coses
+          </div>
+          <div class="cfg-actions">
+            <button class="btn btn-ghost btn-sm" onclick="rubriques &amp;&amp; rubriques.obreAspectes()">Aspectes d'actitud</button>
+            <button class="btn btn-ghost btn-sm" onclick="rubriques &amp;&amp; rubriques.obreEnllacos()">Els meus enllaços</button>
+          </div>
+          <p class="cfg-bloc-text">
+            Els <strong>objectius per generar comentaris</strong> surten sols d'<strong>Assoliments</strong>,
+            amb el que hi tinguis marcat. Com vols que sigui el comentari (la teva manera d'escriure,
+            la llargada, el to) es canvia al Generador de comentaris, amb el botó
+            «Configuració del comentari».
+          </p>
+        </div>
+
+        <!-- ─── L'APP ──────────────────────────────────────────── -->
+        <div class="cfg-bloc">
+          <div class="cfg-bloc-cap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+            L'app
+          </div>
+          <div class="cfg-dades" id="cfgDadesApp"></div>
+          <div class="cfg-actions">
+            <button class="btn btn-ghost btn-sm" onclick="_cfgMiraVersio()">Mirar si n'hi ha una de nova</button>
+            <a class="btn btn-ghost btn-sm" href="manual.html" target="_blank">Obrir el manual</a>
+          </div>
+        </div>
+
+        <!-- ─── AVANÇAT ────────────────────────────────────────
+             Tot el que una mestra no ha de tocar mai, plegat i a baix de
+             tot. Hi és perquè el dia que en Pol hagi de canviar una
+             adreça pugui fer-ho sense entrar al codi, no perquè ella
+             hi entri. -->
+        <details class="cfg-avancat">
+          <summary>Coses que normalment no s'han de tocar</summary>
+
+          <div class="modal-field" style="margin-top:12px">
+            <div class="modal-label">Adreça del servidor</div>
+            <input class="modal-input" id="cfgScriptUrl" type="text" placeholder="https://script.google.com/macros/s/…/exec" aria-label="Adreça del servidor (Apps Script)">
+            <div class="modal-hint" id="cfgUrlOrigen" style="margin-top:6px;display:none"></div>
+            <div class="modal-hint" id="cfgBackendVersio" style="margin-top:6px"></div>
+          </div>
+
+          <!-- Només hi surt si aquest aparell en té una de posada. Si no,
+               ni es veu: tenir-hi una casella buida convidava a enganxar-hi
+               la clau de debò, que va al servidor i no aquí. -->
+          <div class="modal-field" id="cfgGeminiBloc" style="display:none">
+            <div class="modal-label">Clau de Gemini d'aquest aparell</div>
+            <p class="cfg-bloc-text" id="cfgGeminiText"></p>
+            <div class="cfg-actions">
+              <button class="btn btn-ghost btn-sm" onclick="_cfgTreuGemini()">Treure-la</button>
+            </div>
+          </div>
+
+          <div class="cfg-actions" style="margin-top:12px">
+            <button class="btn btn-ghost btn-sm" onclick="_autoSetupInicial(true).then(()=>showToast('Manteniment fet ✓','success'))">Refer manteniment</button>
+            <button class="btn btn-ghost btn-sm" onclick="diagGrupsSheet()" id="diagGrupsBtn">Comprovar accés</button>
+          </div>
+          <div id="diagGrupsResult" class="modal-hint" style="margin-top:8px"></div>
+        </details>
+
+        <!-- Diagnòstic (22/11/2026): el que en Pol necessita veure quan una
+             mestra li diu que alguna cosa no va. Es fa una foto i prou. -->
+        <details class="cfg-avancat" id="cfgDiagnostic" ontoggle="if(this.open)_cfgPintaDiagnostic()">
+          <summary>Diagnòstic (si alguna cosa no va, fes-ne una foto per a en Pol)</summary>
+          <pre class="cfg-diag-text" id="cfgDiagText"></pre>
+          <div class="cfg-actions">
+            <button class="btn btn-ghost btn-sm" type="button" onclick="cfgCopiaDiagnostic()">Copia-ho</button>
+          </div>
+        </details>
+
+        <!-- Camps ocults necessaris per a funcions internes -->
+        <div style="display:none">
+          <input id="cfgGrupsSheet" type="text" aria-label="Enllaç del full Grups de l escola">
+          <input id="cfgDesdobSheet" type="text" aria-label="Enllaç del full de Desdoblaments">
+          <button id="saveGrupsSheetBtn"></button>
+          <button id="setupGrupsBtn"></button>
+          <button id="protegirFullsBtn"></button>
+          <button id="ajustarColumnesBtn"></button>
+        </div>
+
+      </div>
+      <div class="modal-footer">
+        <!-- ⚠ Deia «Connectar», com si l'app no ho estigués. Des que
+             l'adreça ve amb l'app, aquí no s'hi ve a connectar res: s'hi
+             ve a mirar o a canviar una cosa. -->
+        <button class="btn btn-primary" onclick="saveConfig()">Desar i tancar</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- MODAL: NOU ÍTEM DE NOTES -->
+  <div class="modal-overlay" id="newNotaOverlay" onclick="if(event.target===this) closeNewNotaModal()">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <div class="modal-header-title">Nou ítem de notes</div>
+          <div class="modal-header-sub" id="notaItemSub">S'afegirà com a columna al full de càlcul de l'assignatura</div>
+        </div>
+        <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closeNewNotaModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-field">
+          <div class="modal-label">Nom de l'ítem</div>
+          <input class="modal-input" id="notaItemNom" type="text" placeholder="Ex: Prova unitat 1" aria-label="Nom de l'ítem" maxlength="80">
+        </div>
+        <div class="modal-row">
+          <div class="modal-field">
+            <div class="modal-label">Puntuació màxima</div>
+            <input class="modal-input" id="notaItemMax" type="number" min="1" step="0.5" value="10" placeholder="10" aria-label="Puntuació màxima">
+            <div class="modal-hint">Sobre quants punts és la prova (ex: 20, 10, 5…)</div>
+          </div>
+          <div class="modal-field">
+            <div class="modal-label">Pes (importància)</div>
+            <div class="pes-selector" id="pesSelectorNota">
+              <button type="button" class="pes-btn active" data-val="1" onclick="selectPes(this)">
+                <span class="pes-num">1</span>
+                <span class="pes-label">Important</span>
+              </button>
+              <button type="button" class="pes-btn" data-val="2" onclick="selectPes(this)">
+                <span class="pes-num">2</span>
+                <span class="pes-label">Bastant important</span>
+              </button>
+              <button type="button" class="pes-btn" data-val="3" onclick="selectPes(this)">
+                <span class="pes-num">3</span>
+                <span class="pes-label">Molt important</span>
+              </button>
+            </div>
+            <input type="hidden" id="notaItemPes" value="1">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeNewNotaModal()">Cancel·lar</button>
+        <button class="btn btn-primary" onclick="addNotaItem()">Crear</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ACTITUD -->
+  <div class="modal-overlay" id="actitudOverlay" onclick="if(event.target===this)closeActitudPanel()">
+    <div class="modal actitud-modal">
+      <div class="modal-header">
+        <div>
+          <div class="modal-header-title" id="actitudTitle">Actitud</div>
+          <div class="modal-header-sub">Avaluació dels 5 aspectes per alumne · Pes 2</div>
+        </div>
+        <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closeActitudPanel()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body actitud-body">
+        <div id="actitudTable"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeActitudPanel()">Tancar</button>
+        <button class="btn btn-primary" onclick="saveActitud()">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: COMENTARI DE SESSIÓ (ràpid) -->
+  <div class="modal-overlay" id="planComentOverlay" onclick="if(event.target===this)closePlanComent()">
+    <div class="modal" style="max-width:400px">
+      <div class="modal-header">
+        <div>
+          <div class="modal-header-title" id="planComentTitle">Comentari de sessió</div>
+          <div class="modal-header-sub">Com ha anat? Coses a millorar...</div>
+        </div>
+        <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closePlanComent()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <textarea class="modal-textarea" id="planComentText" rows="4"
+          placeholder="Ex: Bona participació en general. Cal reforçar la resolució de problemes. La propera vegada provar treball en grups petits." aria-label="Comentari de la sessió"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="document.getElementById('planComentText').value='';savePlanComent()">Esborrar</button>
+        <button class="btn btn-secondary" onclick="closePlanComent()">Cancel·lar</button>
+        <button class="btn btn-primary" onclick="savePlanComent()">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: NOTA DEL DIA -->
+  <div class="modal-overlay" id="planNoteDayOverlay" onclick="if(event.target===this)closePlanNoteDay()">
+    <div class="modal" style="max-width:440px">
+      <div class="modal-header">
+        <div>
+          <div class="modal-header-title">Nota del dia</div>
+          <div class="modal-header-sub" id="planNoteDaySub">Cosa a tenir en compte durant tot el dia</div>
+        </div>
+        <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closePlanNoteDay()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-field">
+          <div class="modal-label">Dia</div>
+          <div class="trim-sel-row" id="planNoteDaySelector" style="margin-bottom:0">
+            <button class="trim-sel-btn" data-dia="dl" onclick="selectPlanNoteDay('dl',this)">Dl</button>
+            <button class="trim-sel-btn" data-dia="dm" onclick="selectPlanNoteDay('dm',this)">Dm</button>
+            <button class="trim-sel-btn" data-dia="dc" onclick="selectPlanNoteDay('dc',this)">Dc</button>
+            <button class="trim-sel-btn" data-dia="dj" onclick="selectPlanNoteDay('dj',this)">Dj</button>
+            <button class="trim-sel-btn" data-dia="dv" onclick="selectPlanNoteDay('dv',this)">Dv</button>
+          </div>
+        </div>
+        <div class="modal-field">
+          <div class="modal-label">Nota</div>
+          <textarea class="modal-textarea" id="planNoteDayText" rows="3"
+            placeholder="Ex: Reunió de coordinació a les 12h. Recordar portar el dossier de tutoria." aria-label="Nota del dia"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="clearPlanNoteDay()">Esborrar</button>
+        <button class="btn btn-secondary" onclick="closePlanNoteDay()">Cancel·lar</button>
+        <button class="btn btn-primary" onclick="savePlanNoteDay()">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ALERTA TRIMESTRE NO ACTUAL -->
+  <div class="modal-overlay" id="trimAlertOverlay">
+    <div class="modal" style="max-width:420px">
+      <div class="modal-header">
+        <div>
+          <div class="modal-header-title">⚠ Trimestre diferent al actual</div>
+          <div class="modal-header-sub">Estàs editant un trimestre que no correspon a la data d'avui</div>
+        </div>
+      </div>
+      <div class="modal-body">
+        <p id="trimAlertMsg" style="font-size:14px;line-height:1.6;color:var(--text-main)"></p>
+        <label class="trim-alert-check">
+          <input type="checkbox" id="trimAlertNoMostrar">
+          No tornar a mostrar aquest avís durant 1 hora
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="trimAlertNo">No, porta'm al trimestre actual</button>
+        <button class="btn btn-primary" id="trimAlertSi">Sí, continuar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- role/aria-live: és l'únic canal de retorn de l'app (hi aboquen 42 punts,
+       i també TOTS els errors de validació dels formularis). Sense això, qui
+       fa servir lector de pantalla desa una cosa i no sent ni que ha anat bé
+       ni què li falta. Auditoria de l'11/9/2026. -->
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+    <span id="toastMsg"></span>
+  </div>
+
+  <!-- defer: descàrrega en paral·lel, execució ordenada (config→app→resta) abans del DOMContentLoaded -->
+  <script defer src="js/espera.js?v=v404"></script>
+  <script defer src="js/pdfhorari.js?v=v404"></script>
+  <script defer src="js/millores.js?v=v404"></script>
+  <script defer src="js/rol.js?v=v404"></script>
+  <script defer src="js/config.local.js?v=v404"></script>
+  <!-- Cada app, la seva memòria del navegador (22/11/2026). Va just DESPRÉS
+       del config.local.js (en necessita el token i l'adreça del servidor per
+       saber quines dades guardades eren d'aquesta app) i ABANS de tot el que
+       llegeix o desa al navegador en carregar-se. -->
+  <script defer src="js/memoria.js?v=v404"></script>
+  <!-- Entrar amb Google. Va DESPRÉS del config.local.js (d'allà en treu si
+       aquesta app el té encès) i ABANS de l'app, que el crida en arrencar.
+       A qui no el tingui encès, aquest fitxer no fa res de res. -->
+  <script defer src="js/login.js?v=v404"></script>
+  <!-- Els objectius oficials de direcció: han de ser-hi abans que l'app els
+       demani a la pantalla d'Assoliments. -->
+  <script defer src="js/objectius.js?v=v404"></script>
+  <script defer src="js/app.js?v=v404"></script>
+  <script defer src="js/notes.js?v=v404"></script>
+  <script defer src="js/seients.js?v=v404"></script>
+  <script defer src="js/perfil.js?v=v404"></script>
+  <script defer src="js/grupview.js?v=v404"></script>
+  <script defer src="js/postits.js?v=v404"></script>
+  <script defer src="js/llibreta.js?v=v404"></script>
+  <script defer src="js/horari.js?v=v404"></script>
+  <script defer src="js/gwrite.js?v=v404"></script>
+  <script defer src="js/rubriques.js?v=v404"></script>
+  <script defer src="js/rubaval.js?v=v404"></script>
+  <script defer src="js/rubaval-ui.js?v=v404"></script>
+  <script defer src="js/docents.js?v=v404"></script>
+  <script defer src="js/coordinacio.js?v=v404"></script>
+  <script defer src="js/regdocents.js?v=v404"></script>
+  <script defer src="js/segentrevistes.js?v=v404"></script>
+  <script defer src="js/horariclaustre-dades.js?v=v404"></script>
+  <script defer src="js/horariclaustre.js?v=v404"></script>
+  <script defer src="js/entrevistes.js?v=v404"></script>
+  <script defer src="js/preparaentrevistes.js?v=v404"></script>
+  <script defer src="js/incidencies.js?v=v404"></script>
+  <script defer src="js/temporitzador.js?v=v404"></script>
+  <script defer src="js/aules.js?v=v404"></script>
+  <script defer src="js/analisi.js?v=v404"></script>
+  <script defer src="js/notescomp.js?v=v404"></script>
+  <script defer src="js/reunions.js?v=v404"></script>
+  <script defer src="js/versio.js?v=v404"></script>
+  <!-- Firebase (la mudança, 1/12/2026): llegeix la llista d'alumnes de
+       Firestore en lloc de l'Apps Script. NEIX APAGAT: només s'encén amb
+       `window.FIREBASE_ALUMNES = true` al js/personal.js. Va després de
+       l'app (s'hi enganxa) i abans del personal.js. Veure js/firebase.js. -->
+  <script defer src="js/firebase-config.js?v=v404"></script>
+  <script defer src="js/firebase.js?v=v404"></script>
+  <!-- L'últim de tots: les personalitzacions d'aquesta mestra (buit a la mare).
+       SÍ que és al sw.js des de l'auditoria del 6/9/2026: sense ell, una mestra
+       amb personalitzacions les perdia treballant sense connexió. (Aquest
+       comentari deia el contrari fins al 8/9/2026.) -->
+  <script defer src="js/personal.js?v=v404"></script>
+
+    <!-- MODAL: gestionar categories del calendari -->
+    <div class="modal-overlay" id="cal2CatOverlay" onclick="if(event.target===this)closeCal2Categories()">
+      <div class="modal" style="max-width:420px">
+        <div class="modal-header">
+          <div><div class="modal-header-title">Categories</div><div class="modal-header-sub">Afegeix o elimina categories per als events</div></div>
+          <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closeCal2Categories()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div id="cal2CatList" style="margin-bottom:16px"></div>
+          <div style="display:flex;gap:10px;align-items:flex-end">
+            <div class="modal-field" style="flex:1;margin-bottom:0">
+              <div class="modal-label">Nom</div>
+              <input class="modal-input" id="cal2CatNom" type="text" placeholder="Ex: Reciclatge" aria-label="Nom">
+            </div>
+            <div class="modal-field" style="margin-bottom:0">
+              <div class="modal-label">Color</div>
+              <input type="color" id="cal2CatColor" value="#8B5CF6" style="width:44px;height:38px;border:1px solid var(--border);border-radius:var(--r-sm);cursor:pointer;padding:2px" aria-label="Color">
+            </div>
+            <button class="btn btn-primary" onclick="addCal2Category()" style="flex-shrink:0">Afegir</button>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary" onclick="closeCal2Categories()">Fet</button>
+        </div>
+      </div>
+    </div>
+  <script>
+    // Registra el service worker per càrrega ràpida i offline
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        /* 14/12/2026: l'app vella ja no registra cap service worker. */
+      });
+    }
+  </script>
+
+  <!-- MODAL: VEURE ALUMNES D'UN GRUP (des de notes) -->
+  <div class="modal-overlay" id="grupAlumnesOverlay" onclick="if(event.target===this) closeGrupAlumnesModal()">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <div>
+          <div class="modal-header-title" id="grupAlumnesTitle">Alumnes del grup</div>
+          <div class="modal-header-sub" id="grupAlumnesSub">Consulta les fitxes i observacions</div>
+        </div>
+        <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closeGrupAlumnesModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="grupview-list" id="grupviewList"></div>
+        <div class="grupview-empty" id="grupviewEmpty" style="display:none">
+          <p>No s'han pogut carregar els alumnes d'aquest grup.</p>
+          <p class="modal-hint">Comprova que el grup existeix al full "grups" i que hi tens alumnes.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: FITXA D'UN ALUMNE DEL GRUP (consulta) -->
+  <div class="modal-overlay" id="grupviewFitxaOverlay" onclick="if(event.target===this) closeGrupviewFitxa()">
+    <div class="modal">
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div class="grupview-avatar" id="grupviewFitxaInit" style="margin:0;width:40px;height:40px;font-size:14px">—</div>
+          <div>
+            <div class="modal-header-title" id="grupviewFitxaName">—</div>
+            <div class="modal-header-sub">Fitxa de consulta</div>
+          </div>
+        </div>
+        <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closeGrupviewFitxa()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="modal-body" id="grupviewFitxaBody"></div>
+      <div class="modal-footer" id="grupviewFitxaFooter" style="display:none">
+        <button class="btn btn-primary btn-sm" id="grupviewAddObsBtn" onclick="_grupviewObreAfegirObs()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M12 5v14M5 12h14"/></svg>
+          Afegir observació
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: MARCAR ASSOLIMENTS D'UN ALUMNE -->
+  <div class="modal-overlay" id="grupviewAssimOverlay" onclick="if(event.target===this) closeGrupviewAssim()">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <div class="modal-header-title" id="grupviewAssimName">—</div>
+          <div class="modal-header-sub" id="grupviewAssimSub">Assoliments</div>
+        </div>
+        <button class="modal-close" aria-label="Tancar" title="Tancar" onclick="closeGrupviewAssim()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="modal-body" id="grupviewAssimBody"></div>
+    </div>
+  </div>
+
+  <!-- LA PENYORA: 3 gomets vermells (només a l'app de direcció, a Coordinació).
+       Fa servir .modal-overlay perquè el gest d'enrere del mòbil el tanqui sol. -->
+  <div class="modal-overlay esm-penyora" id="esmPenyora" role="alertdialog" aria-modal="true"
+       aria-labelledby="esmPenyoraTitol" onclick="if(event.target===this) esmPenyoraTanca()">
+    <div class="esm-penyora-box">
+      <div class="esm-penyora-emoji" aria-hidden="true">🚨🥐🚨</div>
+      <h2 class="esm-penyora-titol" id="esmPenyoraTitol">PENYORA!</h2>
+      <p class="esm-penyora-text" id="esmPenyoraText"></p>
+      <p class="esm-penyora-sentencia">Es mereix una <strong>penyora</strong>. L'equip decideix quina.</p>
+      <button class="esm-penyora-btn" type="button" id="esmPenyoraBtn" onclick="esmPenyoraTanca()">Que la pagui</button>
+    </div>
+  </div>
+
+</body>
+</html>
